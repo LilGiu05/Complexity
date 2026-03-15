@@ -1,0 +1,3488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complexity Classes — Set Diagram</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- PDF export libraries (loaded async — only used on demand) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/svg2pdf.js/2.2.3/svg2pdf.umd.min.js" defer></script>
+  <style>
+    /* ═══════════════════════════════════════════════════════
+       CSS CUSTOM PROPERTIES — DARK & LIGHT THEMES
+    ═══════════════════════════════════════════════════════ */
+    :root {
+      --bg:         #080d18;
+      --surface:    #0c1220;
+      --surface2:   #111928;
+      --surface3:   #18243a;
+      --border:     #1e2f48;
+      --border-hi:  #2e4a72;
+      --text:       #d4e4ff;
+      --text-muted: #5a7ba0;
+      --text-dim:   #2e4464;
+      --accent:     #4a9eff;
+      --sw:         278px;
+      --ease:       cubic-bezier(0.4,0,0.2,1);
+      --sidebar-dur:.55s;
+      color-scheme: dark;
+    }
+    body.light {
+      --bg:         #f5f7fc;
+      --surface:    #ffffff;
+      --surface2:   #eef1f8;
+      --surface3:   #e2e7f2;
+      --border:     #c8d2e8;
+      --border-hi:  #9aaaca;
+      --text:       #111830;
+      --text-muted: #5060a0;
+      --text-dim:   #9aaac8;
+      --accent:     #1d4ed8;
+      color-scheme: light;
+    }
+
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0 }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg); color: var(--text);
+      height: 100vh; overflow: hidden; display: flex;
+      transition: background .4s ease, color .4s ease;
+    }
+    body::before {
+      content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+      background-image: radial-gradient(circle, rgba(74,158,255,.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    body.light::before {
+      background-image: radial-gradient(circle, rgba(29,78,216,.06) 1px, transparent 1px);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       SIDEBAR TOGGLE — always visible, always clickable
+    ═══════════════════════════════════════════════════ */
+    #btn-toggle {
+      position: fixed;
+      z-index: 200;
+      width: 32px; height: 32px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition:
+        background .18s ease, color .18s ease, border-color .18s ease,
+        left var(--sidebar-dur) var(--ease),
+        box-shadow .18s ease;
+    }
+    /* When sidebar open: button sits just inside the sidebar's right edge */
+    body.sidebar-open #btn-toggle {
+      top: 16px;
+      left: calc(var(--sw) - 42px);
+      box-shadow: none;
+    }
+    /* When sidebar closed: button anchors top-left of viewport */
+    body:not(.sidebar-open) #btn-toggle {
+      top: 14px;
+      left: 14px;
+      box-shadow: 0 2px 14px rgba(0,0,0,.35);
+    }
+    #btn-toggle:hover { background: var(--surface3); color: var(--text); border-color: var(--border-hi); }
+    #btn-toggle svg { width: 16px; height: 16px; pointer-events: none; }
+
+    /* ═══════════════════════════════════════════════════
+       SIDEBAR
+    ═══════════════════════════════════════════════════ */
+    #sidebar {
+      position: relative; z-index: 10;
+      width: var(--sw); min-width: var(--sw);
+      background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      transition:
+        width     var(--sidebar-dur) var(--ease),
+        min-width var(--sidebar-dur) var(--ease),
+        background .4s ease, border-color .4s ease;
+      overflow: hidden;
+    }
+    #sidebar.collapsed { width: 0; min-width: 0; }
+
+    .sidebar-inner {
+      width: var(--sw); min-width: var(--sw); height: 100%;
+      display: flex; flex-direction: column;
+      transition: opacity calc(var(--sidebar-dur) * 0.6) ease;
+    }
+    #sidebar.collapsed .sidebar-inner { opacity: 0; pointer-events: none; }
+
+    #sidebar-header {
+      /* Padding-right leaves room for the floating toggle button */
+      padding: 16px 48px 13px 18px;
+      border-bottom: 1px solid var(--border); flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      transition: border-color .4s ease;
+    }
+    #sidebar-header .title {
+      font-family: 'EB Garamond', serif; font-size: 1.15rem;
+      font-weight: 600; letter-spacing: .01em; color: var(--text);
+      transition: color .4s ease;
+    }
+    .header-btns {
+      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+    }
+    .hdr-btn {
+      width: 30px; height: 30px; background: transparent;
+      border: 1px solid var(--border); border-radius: 5px;
+      color: var(--text-muted); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: background .15s, color .15s, border-color .15s;
+    }
+    .hdr-btn:hover { background: var(--surface3); color: var(--text); border-color: var(--border-hi); }
+    .hdr-btn svg { width: 15px; height: 15px; pointer-events: none; }
+
+    #class-list {
+      flex: 1; padding: 12px 12px 6px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    #class-list::-webkit-scrollbar { width: 3px; }
+    #class-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .class-group-label {
+      font-size: .54rem; color: var(--text-dim); text-transform: uppercase;
+      letter-spacing: .13em; padding: 10px 4px 3px;
+      transition: color .4s ease;
+    }
+    .class-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+      border-radius: 5px; border: 1px solid var(--border); background: var(--surface2);
+      cursor: pointer; user-select: none;
+      transition: border-color .15s, background .15s;
+    }
+    .class-item:hover { border-color: var(--border-hi); background: var(--surface3); }
+    .class-item.checked {
+      border-color: color-mix(in srgb, var(--cls-color) 45%, transparent);
+      background:   color-mix(in srgb, var(--cls-color) 9%, var(--surface2));
+    }
+    .cls-check {
+      appearance: none; -webkit-appearance: none;
+      width: 14px; height: 14px; border: 1.5px solid var(--border-hi);
+      border-radius: 3px; background: var(--bg); cursor: pointer;
+      position: relative; flex-shrink: 0; transition: background .12s, border-color .12s;
+    }
+    .cls-check:checked { background: var(--cls-color); border-color: var(--cls-color); }
+    .cls-check:checked::after {
+      content: ''; position: absolute; top: 1.5px; left: 3.5px;
+      width: 4px; height: 7px; border: 1.5px solid #fff;
+      border-top: none; border-left: none; transform: rotate(42deg);
+    }
+    .cls-swatch {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--cls-color); box-shadow: 0 0 6px var(--cls-color); flex-shrink: 0;
+    }
+    .cls-label-wrap { flex: 1; }
+    .cls-label-main {
+      font-family: 'EB Garamond', serif; font-style: italic;
+      font-size: .93rem; color: var(--text); display: block; line-height: 1.2;
+      transition: color .4s ease;
+    }
+    .cls-label-sub {
+      font-size: .56rem; color: var(--text-muted); display: block; margin-top: 1px;
+      transition: color .4s ease;
+    }
+
+    #sidebar-footer {
+      padding: 12px; border-top: 1px solid var(--border); flex-shrink: 0;
+      display: flex; flex-direction: column; gap: 6px;
+      transition: border-color .4s ease;
+    }
+    #btn-reset {
+      width: 100%; padding: 7px; background: transparent; color: var(--text-muted);
+      border: 1px solid var(--border); border-radius: 5px;
+      font-family: 'JetBrains Mono', monospace; font-size: .61rem;
+      letter-spacing: .08em; cursor: pointer; transition: color .15s, border-color .15s;
+    }
+    #btn-reset:hover { color: var(--text); border-color: var(--border-hi); }
+
+    /* ═══════════════════════════════════════════════════
+       MAIN AREA
+    ═══════════════════════════════════════════════════ */
+    #main { flex:1; position:relative; z-index:1; display:flex; flex-direction:column; overflow:hidden; }
+    #diagram-wrapper {
+      flex:1; display:flex; align-items:center; justify-content:center;
+      padding:32px 24px 64px; position:relative;
+    }
+    #diagram-svg { width:100%; height:100%; overflow:visible; cursor:grab; }
+    #diagram-svg:active { cursor:grabbing; }
+    #diagram-root { will-change: transform; }
+
+    #empty-state {
+      position:absolute; display:flex; flex-direction:column;
+      align-items:center; gap:16px; text-align:center;
+      pointer-events:none; transition:opacity .35s;
+    }
+    #empty-state.hidden { opacity:0; }
+    .empty-sym { font-family:'EB Garamond',serif; font-style:italic; font-size:4rem; color:var(--text-dim); opacity:.6; }
+    .empty-msg  { font-size:.61rem; color:var(--text-dim); letter-spacing:.08em; text-transform:uppercase; max-width:220px; line-height:1.8; }
+
+    /* ═══════════════════════════════════════════════════
+       ZOOM CONTROLS
+    ═══════════════════════════════════════════════════ */
+    #zoom-controls {
+      position:fixed; bottom:22px; right:24px; z-index:200;
+      display:flex; flex-direction:column; gap:5px;
+    }
+    #zoom-controls button {
+      width:34px; height:34px; background:var(--surface2);
+      border:1px solid var(--border); border-radius:6px;
+      color:var(--text-muted); font-size:20px; cursor:pointer;
+      display:flex; align-items:center; justify-content:center;
+      transition:background .12s, color .12s, border-color .12s, opacity .18s;
+      font-family:'JetBrains Mono',monospace;
+    }
+    #zoom-controls button:hover { background:var(--surface3); color:var(--text); border-color:var(--border-hi); }
+    #zoom-controls button:active { transform:scale(.92); }
+    #btn-download svg { width:15px; height:15px; pointer-events:none; }
+    #btn-download:disabled,
+    #btn-download.dl-disabled {
+      opacity:.30; cursor:not-allowed;
+    }
+    #btn-download:disabled:hover,
+    #btn-download.dl-disabled:hover {
+      background:var(--surface2); color:var(--text-muted); border-color:var(--border);
+    }
+    /* Separator gap between download and zoom buttons */
+    #btn-download { margin-bottom:6px; }
+
+    /* ═══════════════════════════════════════════════════
+       ANIMATIONS
+    ═══════════════════════════════════════════════════ */
+    .cls-entering { animation: cls-appear .38s ease both; }
+    @keyframes cls-appear    { from { opacity:0 } to { opacity:1 } }
+    .cls-exiting {
+      animation: cls-disappear .38s cubic-bezier(0.4,0,1,1) both !important;
+      pointer-events: none !important;
+    }
+    /* Slower, silkier fade for the reset-all cascade */
+    .cls-reset-exit {
+      animation: cls-disappear .52s cubic-bezier(0.4,0,0.6,1) both !important;
+      pointer-events: none !important;
+    }
+    @keyframes cls-disappear { from { opacity:1 } to { opacity:0 } }
+
+    /* ═══════════════════════════════════════════════════
+       RESPONSIVE — TABLET & MOBILE
+    ═══════════════════════════════════════════════════ */
+
+    /* Tablet: slightly narrower sidebar */
+    @media (max-width: 900px) {
+      :root { --sw: 240px; }
+    }
+
+    /* Mobile layout */
+    @media (max-width: 600px) {
+      :root {
+        --mob-bar-h:  58px;
+        --mob-menu-h: 40vh;
+        --mob-dur:    .65s;
+        --mob-ease:   cubic-bezier(0.25, 0.8, 0.25, 1);
+      }
+
+      body { flex-direction: column; height: 100dvh; overflow: hidden; }
+
+      /* Diagram occupies the space ABOVE bar+menu */
+      #main { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+      #diagram-wrapper {
+        position: absolute; inset: 0;
+        display: flex; align-items: center; justify-content: center;
+        padding: 10px 8px;
+        transition: padding-bottom var(--mob-dur) var(--mob-ease);
+      }
+      body.sidebar-open  #diagram-wrapper { padding-bottom: calc(var(--mob-bar-h) + var(--mob-menu-h) + 4px); }
+      body:not(.sidebar-open) #diagram-wrapper { padding-bottom: calc(var(--mob-bar-h) + 8px); }
+
+      /* Always show full names on mobile */
+      .cls-label-sub { display: block !important; }
+
+      /* ── Sidebar drawer — sits just above the bar ── */
+      #sidebar {
+        position: fixed; z-index: 300;
+        left: 0; right: 0; bottom: var(--mob-bar-h);
+        width: 100% !important; min-width: 0 !important;
+        height: var(--mob-menu-h);
+        border-right: none; border-radius: 0;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+        box-shadow: none;
+        transition: transform var(--mob-dur) var(--mob-ease),
+                    background .4s ease;
+        transform: translateY(0);
+        overflow: hidden; will-change: transform;
+      }
+      #sidebar.collapsed { transform: translateY(calc(100% + var(--mob-bar-h))); width: 100% !important; min-width: 0 !important; }
+
+      .sidebar-inner { width: 100% !important; min-width: 0 !important; height: 100%; transition: opacity calc(var(--mob-dur)*0.4) ease; }
+      #sidebar.collapsed .sidebar-inner { opacity: 0; pointer-events: none; }
+
+      /* Drag handle — REMOVED (clean look without pill) */
+      #sidebar-header {
+        padding: 12px 14px 10px; flex-direction: row; align-items: center; gap: 10px;
+        position: relative; border-bottom: 1px solid var(--border);
+      }
+      #sidebar-header .title { font-size: .9rem; }
+      .header-btns { }
+
+      /* Hide desktop toggle */
+      #btn-toggle { display: none !important; }
+
+      /* ── Mobile control bar — fixed at very bottom, rounded top ── */
+      #mobile-bar {
+        display: flex !important;
+        position: fixed; z-index: 301;
+        left: 0; right: 0; bottom: 0;
+        height: var(--mob-bar-h);
+        padding: 9px 14px;
+        gap: 10px; align-items: center;
+        background: var(--surface);
+        border-top: 1.5px solid var(--border-hi);
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -4px 24px rgba(0,0,0,.22);
+      }
+
+      #btn-mobile-toggle {
+        flex: 1; height: 38px;
+        background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+        color: var(--text);
+        font-family: 'JetBrains Mono', monospace; font-size: .62rem; letter-spacing: .05em;
+        cursor: pointer;
+        display: flex; align-items: center; justify-content: center; gap: 5px;
+        transition: background .15s, border-color .15s;
+        -webkit-tap-highlight-color: transparent;
+        padding: 0 6px;
+      }
+      #btn-mobile-toggle:active { background: var(--surface3); border-color: var(--border-hi); }
+      #btn-mobile-toggle svg { width: 14px; height: 14px; flex-shrink: 0; pointer-events: none; }
+
+      #btn-mobile-download {
+        width: 38px; height: 38px;
+        background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+        color: var(--text-muted); cursor: pointer;
+        display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        transition: background .15s, border-color .15s, opacity .18s;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #btn-mobile-download svg { width: 15px; height: 15px; pointer-events: none; }
+      #btn-mobile-download.dl-disabled { opacity: .3; cursor: not-allowed; }
+      #btn-mobile-download:active { background: var(--surface3); }
+
+      /* Hide desktop zoom */
+      #zoom-controls { display: none !important; }
+      /* Hide footer reset on mobile — it moves into the mobile bar */
+      #sidebar-footer { display: none !important; }
+
+      #btn-mobile-reset {
+        height: 38px;
+        flex: 1;
+        padding: 0 6px;
+        font-size: .62rem;
+        background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+        color: var(--text-muted);
+        font-family: 'JetBrains Mono', monospace; font-size: .62rem; letter-spacing: .05em;
+        cursor: pointer; white-space: nowrap;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+        transition: background .15s, border-color .15s, color .15s;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #btn-mobile-reset:active { background: var(--surface3); color: var(--text); border-color: var(--border-hi); }
+
+      .class-item { padding: 11px 14px; }
+      .cls-check { width: 18px; height: 18px; }
+    }
+
+    /* Very small screens */
+    @media (max-width: 380px) {
+      :root { --mob-menu-h: 45vh; }
+    }
+    #diagram-tooltip {
+      position:fixed; z-index:500; pointer-events:none;
+      background:var(--surface2); border:1px solid var(--border-hi);
+      border-radius:6px; padding:7px 11px 8px;
+      box-shadow:0 8px 28px rgba(0,0,0,.4);
+      opacity:0; transform:translateY(4px);
+      transition: opacity .16s ease, transform .16s ease, background .4s ease, border-color .4s ease;
+      max-width:240px;
+    }
+    #diagram-tooltip.visible { opacity:1; transform:translateY(0); }
+    .tip-label {
+      font-family:'EB Garamond',serif; font-style:italic;
+      font-size:.95rem; color:var(--text); display:block; line-height:1.2;
+    }
+    .tip-sub { font-size:.58rem; color:var(--text-muted); display:block; margin-top:3px; letter-spacing:.04em; }
+    .tip-dot { display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  </style>
+</head>
+<body class="sidebar-open">
+
+  <!-- Toggle button lives OUTSIDE the sidebar so pointer-events are never blocked -->
+  <button id="btn-toggle" aria-label="Collapse sidebar" title="Collapse sidebar"></button>
+
+  <aside id="sidebar" aria-label="Complexity class selector">
+    <div class="sidebar-inner">
+      <header id="sidebar-header">
+        <div class="title">Complexity Classes</div>
+        <div class="header-btns">
+          <button id="btn-theme" class="hdr-btn" aria-label="Toggle theme" title="Switch theme">
+            <!-- icon set by JS -->
+          </button>
+        </div>
+      </header>
+      <div id="class-list" role="group"></div>
+      <footer id="sidebar-footer">
+        <button id="btn-reset">Reset selection</button>
+      </footer>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div id="diagram-wrapper">
+      <div id="empty-state">
+        <div class="empty-sym">∅</div>
+        <div class="empty-msg">Select complexity classes from the panel</div>
+      </div>
+      <svg id="diagram-svg" viewBox="0 0 800 500"
+           preserveAspectRatio="xMidYMid meet"
+           xmlns="http://www.w3.org/2000/svg"
+           role="img" aria-label="Complexity class set diagram">
+        <defs id="svg-defs"></defs>
+        <g id="diagram-root"></g>
+      </svg>
+    </div>
+  </main>
+
+  <div id="zoom-controls">
+    <button id="btn-download" class="dl-disabled" title="Download diagram as PDF" aria-label="Download diagram as PDF">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="8" y1="2" x2="8" y2="10.5"/>
+        <polyline points="4.5 7 8 10.5 11.5 7"/>
+        <line x1="2.5" y1="14" x2="13.5" y2="14"/>
+      </svg>
+    </button>
+    <button id="btn-zoom-in"  title="Zoom in">+</button>
+    <button id="btn-zoom-out" title="Zoom out">−</button>
+  </div>
+
+  <!-- Mobile bottom bar: visible only on small screens via CSS -->
+  <div id="mobile-bar" style="display:none">
+    <button id="btn-mobile-reset" aria-label="Reset selection">Reset selection</button>
+    <button id="btn-mobile-toggle" aria-label="Show classes">
+      <svg id="mobile-toggle-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 10 8 5 13 10"/>
+      </svg>
+      <span id="mobile-toggle-label">Hide menu</span>
+    </button>
+    <button id="btn-mobile-download" class="dl-disabled" aria-label="Download">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="8" y1="2" x2="8" y2="10.5"/>
+        <polyline points="4.5 7 8 10.5 11.5 7"/>
+        <line x1="2.5" y1="14" x2="13.5" y2="14"/>
+      </svg>
+    </button>
+  </div>
+
+  <div id="diagram-tooltip" role="tooltip">
+    <span class="tip-label"></span>
+    <span class="tip-sub"></span>
+  </div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION 1 — DATA LAYER
+   Each class is a typed relational entity.
+   To extend: add an entry here, then declare all new scenarios
+   in SECTION 3 — SCENARIO DECLARATIONS.
+════════════════════════════════════════════════════════════════ */
+const CLASS_DEFINITIONS = {
+
+  'P': {
+    id:'P', sid:'P', label:'P', fullName:'Polynomial Time', category:'complexity',
+    contains:[], containedBy:['NP','co-NP'], overlaps:[],
+    implicitParents:[], renderPriority:30,
+    styleDark:  {fill:'#f59e0b',fillOpacity:.22,stroke:'#fcd34d',strokeOpacity:.95,strokeWidth:2},
+    styleLight: {fill:'#d97706',fillOpacity:.18,stroke:'#92400e',strokeOpacity:.92,strokeWidth:2},
+  },
+  'NP': {
+    id:'NP', sid:'NP', label:'NP', fullName:'Nondeterministic Polynomial Time', category:'complexity',
+    contains:['P','NP-c'], containedBy:[], overlaps:['co-NP'],
+    implicitParents:[], renderPriority:10,
+    styleDark:  {fill:'#1d4ed8',fillOpacity:.11,stroke:'#60a5fa',strokeOpacity:.80,strokeWidth:2},
+    styleLight: {fill:'#1d4ed8',fillOpacity:.09,stroke:'#1e3a8a',strokeOpacity:.88,strokeWidth:2},
+  },
+  'NP-c': {
+    id:'NP-c', sid:'NP-c', label:'NP-complete', fullName:'NP-Complete', category:'complexity',
+    contains:[], containedBy:['NP'], overlaps:[],
+    implicitParents:['NP'], renderPriority:22,
+    styleDark:  {fill:'#7c3aed',fillOpacity:.30,stroke:'#c4b5fd',strokeOpacity:.92,strokeWidth:1.5},
+    styleLight: {fill:'#7c3aed',fillOpacity:.16,stroke:'#4c1d95',strokeOpacity:.90,strokeWidth:1.5},
+  },
+  'NP-h': {
+    id:'NP-h', sid:'NP-h', label:'NP-Hard', fullName:'NP-Hard', category:'complexity',
+    contains:['NP-c'], containedBy:[], overlaps:['NP'],
+    implicitParents:['NP-c'], renderPriority:5,
+    styleDark:  {fill:'none',fillOpacity:0,stroke:'#f97316',strokeOpacity:.90,strokeWidth:2},
+    styleLight: {fill:'none',fillOpacity:0,stroke:'#9a3412',strokeOpacity:.88,strokeWidth:2},
+  },
+  'co-NP': {
+    id:'co-NP', sid:'co-NP', label:'co-NP', fullName:'co-Nondeterministic Polynomial Time', category:'complexity',
+    contains:['P','co-NP-c'], containedBy:[], overlaps:['NP'],
+    implicitParents:[], renderPriority:10,
+    styleDark:  {fill:'#065f46',fillOpacity:.11,stroke:'#34d399',strokeOpacity:.80,strokeWidth:2},
+    styleLight: {fill:'#059669',fillOpacity:.09,stroke:'#064e3b',strokeOpacity:.88,strokeWidth:2},
+  },
+  'co-NP-c': {
+    id:'co-NP-c', sid:'co-NP-c', label:'co-NP-complete', fullName:'co-NP-Complete', category:'complexity',
+    contains:[], containedBy:['co-NP'], overlaps:[],
+    implicitParents:['co-NP'], renderPriority:22,
+    styleDark:  {fill:'#9d174d',fillOpacity:.30,stroke:'#f9a8d4',strokeOpacity:.92,strokeWidth:1.5},
+    styleLight: {fill:'#be185d',fillOpacity:.14,stroke:'#831843',strokeOpacity:.90,strokeWidth:1.5},
+  },
+  'co-NP-h': {
+    id:'co-NP-h', sid:'co-NP-h', label:'co-NP-Hard', fullName:'co-NP-Hard', category:'complexity',
+    contains:['co-NP-c'], containedBy:[], overlaps:['co-NP'],
+    implicitParents:['co-NP-c'], renderPriority:5,
+    styleDark:  {fill:'none',fillOpacity:0,stroke:'#22d3ee',strokeOpacity:.90,strokeWidth:2},
+    styleLight: {fill:'none',fillOpacity:0,stroke:'#155e75',strokeOpacity:.88,strokeWidth:2},
+  },
+  'PSPACE': {
+    id:'PSPACE', sid:'PSPACE', label:'PSPACE', fullName:'Polynomial Space', category:'complexity',
+    contains:['P','NP','NP-c','NP-h','co-NP','co-NP-c','co-NP-h','PSPACE-c'],
+    containedBy:[], overlaps:[],
+    implicitParents:[], renderPriority:2,
+    styleDark:  {fill:'#1a2e05',fillOpacity:.10,stroke:'#bef264',strokeOpacity:.72,strokeWidth:2},
+    styleLight: {fill:'#f7fee7',fillOpacity:.22,stroke:'#4d7c0f',strokeOpacity:.78,strokeWidth:2},
+  },
+  'PSPACE-c': {
+    id:'PSPACE-c', sid:'PSPACE-c', label:'PSPACE-complete', fullName:'PSPACE-Complete', category:'complexity',
+    contains:[], containedBy:['PSPACE'], overlaps:[],
+    implicitParents:['PSPACE'], renderPriority:3,
+    styleDark:  {fill:'#243b0a',fillOpacity:.55,stroke:'#bef264',strokeOpacity:.90,strokeWidth:2},
+    styleLight: {fill:'#ecfccb',fillOpacity:.70,stroke:'#4d7c0f',strokeOpacity:.88,strokeWidth:2},
+  },
+  'PSPACE-h': {
+    id:'PSPACE-h', sid:'PSPACE-h', label:'PSPACE-Hard', fullName:'PSPACE-Hard', category:'complexity',
+    contains:['PSPACE-c'], containedBy:[], overlaps:['PSPACE'],
+    implicitParents:['PSPACE-c'], renderPriority:4,
+    styleDark:  {fill:'none',fillOpacity:0,stroke:'#a3e635',strokeOpacity:.88,strokeWidth:2},
+    styleLight: {fill:'none',fillOpacity:0,stroke:'#3f6212',strokeOpacity:.86,strokeWidth:2},
+  },
+};
+
+const CLASS_GROUPS = [
+  { label:'Complexity Classes', ids:['P','NP','NP-c','NP-h','co-NP','co-NP-c','co-NP-h','PSPACE','PSPACE-c','PSPACE-h'] },
+];
+
+/* Cached theme flag — set once in setTheme(), read O(1) everywhere.
+   Eliminates repeated document.body.classList.contains('light') on every
+   getStyle() call (hot path: morph RAF frames, sidebar build, SVG render). */
+let _isLight = false;
+function getStyle(cls) { return _isLight ? cls.styleLight : cls.styleDark; }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION 2 — APPLICATION STATE
+════════════════════════════════════════════════════════════════ */
+const appState = {
+  explicit: new Set(),   // IDs the user directly ticked
+  applied:  new Set(),   // resolved = explicit + transitive implicit parents
+};
+let _updateTimer = null;
+let _lensEl      = null;  // persistent lens DOM element
+let _lensNPKey   = null;  // fingerprint of last NP geometry used for lens
+let _lensRebuildT= null;  // pending lens rebuild timeout
+let _lensRafId   = null;  // RAF handle for smooth lens sync animation
+
+
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION 2b — DEPENDENCY RESOLVER
+   Chain example: NP-h → NP-c → NP  (all auto-added)
+════════════════════════════════════════════════════════════════ */
+
+/* BFS: expands sel with all transitive implicitParents. */
+function resolveImplicitDependencies(sel) {
+  const out = new Set(sel);
+  const q   = [...sel];
+  while (q.length) {
+    const id = q.shift();
+    for (const pid of (CLASS_DEFINITIONS[id]?.implicitParents ?? [])) {
+      if (!out.has(pid)) { out.add(pid); q.push(pid); }
+    }
+  }
+  return out;
+}
+
+/* Returns all transitive implicitParents of id (not including id itself). */
+function getTransitiveParents(id) {
+  const out = new Set();
+  const q   = [id];
+  while (q.length) {
+    const cur = q.shift();
+    for (const p of (CLASS_DEFINITIONS[cur]?.implicitParents ?? [])) {
+      if (!out.has(p)) { out.add(p); q.push(p); }
+    }
+  }
+  return out;
+}
+
+/* Remove removedId and any class whose implicitParents chain includes it. */
+function cascadeDeselect(removedId, explicit) {
+  explicit.delete(removedId);
+  for (const id of [...explicit]) {
+    if (getTransitiveParents(id).has(removedId)) explicit.delete(id);
+  }
+}
+
+/* 32 ms debounce */
+function scheduleUpdate() {
+  clearTimeout(_updateTimer);
+  _updateTimer = setTimeout(executeUpdate, 32);
+}
+
+
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION 3 — SCENARIO DECLARATIONS
+   ─────────────────────────────────────────────────────────────
+   Scenarios ordered by: (1) number of sets, (2) containment order.
+   Within same length, P-first sets come before NP-first, etc.
+   Containment order: P | NP | co-NP | NP-c | co-NP-c | NP-h | co-NP-h | PSPACE | PSPACE-c | PSPACE-h
+
+   IDs: P, NP, co-NP, NP-c, co-NP-c, NP-h, co-NP-h, PSPACE, PSPACE-c, PSPACE-h
+
+   ── COORDINATE SYSTEM ───────────────────────────────────────────
+   Origin (0,0) = centre of canvas.
+     x > 0 → right   x < 0 → left
+     y > 0 → up      y < 0 → down
+   Canvas range: approx ±400 x, ±250 y.
+   toSVGCoords() converts at startup: x_svg=x+400, y_svg=250−y
+
+   ── ELLIPSE FIELDS ───────────────────────────────────────────────
+   { id, cx, cy, rx, ry, rotation?, lx, ly, la }
+     cx,cy   = centre  |  rx,ry = semi-axes  |  rotation = degrees
+     lx,ly   = label position  |  la = 'middle'|'start'|'end'
+
+   ── OPEN-CURVE FIELDS — format A (simplified, recommended) ──────
+   { id, type:'open-curve',
+     p0x, p2x, armY, pm:{x,y}, tailLength,
+     rotate?, labelX?, labelY?, labelAnchor? }
+     p0         = {x,y} left  arm tip
+     pm         = {x,y} bowl bottom
+     p2         = {x,y} right arm tip
+     height     = y-level BOTH tails reach after rotation (same for both)
+     rotate     = degrees around arm midpoint  (default 0)
+                  → tails extend tangentially, both stop at y = height
+
+   ── OPEN-CURVE FIELDS — format B (manual, for asymmetric shapes) ─
+   { id, type:'open-curve', solidPath, leftTail, rightTail,
+     labelX, labelY, labelAnchor }
+     solidPath         = 'M x0 y0 C cx1 cy1 cx2 cy2 x1 y1'
+     leftTail/rightTail = 'M x y L x2 y2'
+
+   ── HOW TO ADD A NEW CLASS ─────────────────────────────────────
+   1. Add to CLASS_DEFINITIONS (Section 1).
+   2. Add its position in the ORDER array in scenarioKey().
+   3. Declare all scenarios it participates in below.
+   4. Done — runtime picks up new keys automatically.
+   ═══════════════════════════════════════════════════════════════ */
+
+const SCENARIO_DECLARATIONS = {
+
+  /* ═══ length 1 — 1 set ═══ */
+  'P': [
+    {id:'P', cx:0, cy:-8, rx:130, ry:98, lx:0, ly:-8, la:'middle'},
+  ],
+  'NP': [
+    {id:'NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+  ],
+  'co-NP': [
+    {id:'co-NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+  ],
+  'PSPACE': [
+    {id:'PSPACE', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:133, la:'middle'},
+  ],
+
+  /* ═══ length 2 — 2 sets ═══ */
+  'P|NP': [
+    {id:'NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:122, ry:92, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|co-NP': [
+    {id:'co-NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:122, ry:92, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-8, rx:240, ry:190, lx:0, ly:162, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:130, ry:98, lx:0, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP': [
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+  ],
+  'NP|NP-c': [
+    {id:'NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+    {id:'NP-c', cx:0, cy:-12, rx:122, ry:92, lx:0, ly:-12, la:'middle'},
+  ],
+  'NP|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:360, ry:248, lx:0, ly:210, la:'middle'},
+    {id:'NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+  ],
+  'co-NP|co-NP-c': [
+    {id:'co-NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+    {id:'co-NP-c', cx:0, cy:-12, rx:122, ry:92, lx:0, ly:-12, la:'middle'},
+  ],
+  'co-NP|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:360, ry:248, lx:0, ly:210, la:'middle'},
+    {id:'co-NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+  ],
+  'PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:133, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:-12, rx:122, ry:92, lx:0, ly:-12, la:'middle'},
+  ],
+
+  /* ═══ length 3 — 3 sets ═══ */
+  'P|NP|co-NP': [
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|NP-c': [
+    {id:'NP', cx:0, cy:-8, rx:252, ry:186, lx:-212, ly:-8, la:'start'},
+    {id:'NP-c', cx:0, cy:95, rx:76, ry:57, lx:0, ly:95, la:'middle'},
+    {id:'P', cx:0, cy:-105, rx:76, ry:57, lx:0, ly:-105, la:'middle'},
+  ],
+  'P|NP|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:360, ry:248, lx:0, ly:210, la:'middle'},
+    {id:'NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:122, ry:92, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|co-NP|co-NP-c': [
+    {id:'co-NP', cx:0, cy:-8, rx:252, ry:186, lx:212, ly:-8, la:'end'},
+    {id:'co-NP-c', cx:0, cy:95, rx:76, ry:57, lx:0, ly:95, la:'middle'},
+    {id:'P', cx:0, cy:-105, rx:76, ry:57, lx:0, ly:-105, la:'middle'},
+  ],
+  'P|co-NP|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:360, ry:248, lx:0, ly:210, la:'middle'},
+    {id:'co-NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:122, ry:92, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:-8, rx:260, ry:195, lx:0, ly:167, la:'middle'},
+    {id:'PSPACE-c', cx:100, cy:-8, rx:72, ry:52, lx:100, ly:-8, la:'middle'},
+    {id:'P', cx:-100, cy:-8, rx:72, ry:52, lx:-100, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|NP-c': [
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|co-NP-c': [
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:358, ry:260, lx:0, ly:-256, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+  ],
+  'NP|NP-c|NP-h': [
+    {id:'NP-h', type:'open-curve', p0:{x:-150, y:165}, pm:{x:0, y:-126}, p2:{x:150, y:165}, height:165, lx:0, ly:165},
+    {id:'NP', cx:0, cy:-90, rx:250, ry:168, lx:0, ly:-228, la:'middle'},
+    {id:'NP-c', cx:0, cy:-30, rx:88, ry:66, lx:0, ly:-30, la:'middle'},
+  ],
+  'NP|NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:360, ry:248, lx:0, ly:210, la:'middle'},
+    {id:'NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+    {id:'NP-c', cx:0, cy:-12, rx:122, ry:92, lx:0, ly:-12, la:'middle'},
+  ],
+  'NP|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:287, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'NP', cx:0, cy:-85, rx:252, ry:180, lx:0, ly:65, la:'middle'},
+  ],
+  'co-NP|co-NP-c|co-NP-h': [
+    {id:'co-NP-h', type:'open-curve', p0:{x:-150, y:165}, pm:{x:0, y:-126}, p2:{x:150, y:165}, height:165, lx:0, ly:165},
+    {id:'co-NP', cx:0, cy:-90, rx:250, ry:168, lx:0, ly:-228, la:'middle'},
+    {id:'co-NP-c', cx:0, cy:-30, rx:88, ry:66, lx:0, ly:-30, la:'middle'},
+  ],
+  'co-NP|co-NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:360, ry:248, lx:0, ly:210, la:'middle'},
+    {id:'co-NP', cx:0, cy:-8, rx:252, ry:186, lx:0, ly:148, la:'middle'},
+    {id:'co-NP-c', cx:0, cy:-12, rx:122, ry:92, lx:0, ly:-12, la:'middle'},
+  ],
+  'co-NP|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:287, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'co-NP', cx:0, cy:-85, rx:252, ry:180, lx:0, ly:65, la:'middle'},
+  ],
+  'PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:-90, rx:250, ry:168, lx:0, ly:-228, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:-30, rx:88, ry:66, lx:0, ly:-30, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-138, y:158}, pm:{x:0, y:-126}, p2:{x:138, y:158}, height:158, lx:0, ly:158},
+  ],
+
+  /* ═══ length 4 — 4 sets ═══ */
+  'P|NP|co-NP|NP-c': [
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|co-NP-c': [
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:358, ry:260, lx:0, ly:-256, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|NP-c|NP-h': [
+    {id:'NP-h', type:'open-curve', p0:{x:-130, y:185}, pm:{x:0, y:-62}, p2:{x:130, y:185}, height:185, lx:0, ly:185},
+    {id:'NP', cx:0, cy:-90, rx:250, ry:188, lx:-210, ly:-90, la:'start'},
+    {id:'NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+  'P|NP|NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:360, ry:248, lx:0, ly:210, la:'middle'},
+    {id:'NP', cx:0, cy:-8, rx:252, ry:186, lx:-212, ly:-8, la:'start'},
+    {id:'NP-c', cx:0, cy:95, rx:76, ry:57, lx:0, ly:95, la:'middle'},
+    {id:'P', cx:0, cy:-105, rx:76, ry:57, lx:0, ly:-105, la:'middle'},
+  ],
+  'P|NP|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:287, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'NP', cx:0, cy:-85, rx:252, ry:180, lx:0, ly:65, la:'middle'},
+    {id:'P', cx:0, cy:-85, rx:122, ry:92, lx:0, ly:-85, la:'middle'},
+  ],
+  'P|co-NP|co-NP-c|co-NP-h': [
+    {id:'co-NP-h', type:'open-curve', p0:{x:-130, y:185}, pm:{x:0, y:-62}, p2:{x:130, y:185}, height:185, lx:0, ly:185},
+    {id:'co-NP', cx:0, cy:-90, rx:250, ry:188, lx:210, ly:-90, la:'end'},
+    {id:'co-NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+  'P|co-NP|co-NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:360, ry:248, lx:0, ly:210, la:'middle'},
+    {id:'co-NP', cx:0, cy:-8, rx:252, ry:186, lx:212, ly:-8, la:'end'},
+    {id:'co-NP-c', cx:0, cy:95, rx:76, ry:57, lx:0, ly:95, la:'middle'},
+    {id:'P', cx:0, cy:-105, rx:76, ry:57, lx:0, ly:-105, la:'middle'},
+  ],
+  'P|co-NP|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:287, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'co-NP', cx:0, cy:-85, rx:252, ry:180, lx:0, ly:65, la:'middle'},
+    {id:'P', cx:0, cy:-85, rx:122, ry:92, lx:0, ly:-85, la:'middle'},
+  ],
+  'P|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:-90, rx:250, ry:188, lx:0, ly:-90, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-116, y:178}, pm:{x:0, y:-62}, p2:{x:116, y:178}, height:178, lx:0, ly:178},
+    {id:'P', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c': [
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|NP-h': [
+    {id:'NP-h', type:'open-curve', p0:{x:-280, y:223}, pm:{x:-160, y:23}, p2:{x:-40, y:223}, height:223, lx:-160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:358, ry:260, lx:0, ly:-256, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|co-NP-c|co-NP-h': [
+    {id:'co-NP-h', type:'open-curve', p0:{x:40, y:223}, pm:{x:160, y:23}, p2:{x:280, y:223}, height:223, lx:160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|co-NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:358, ry:260, lx:0, ly:-256, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:230, rx:72, ry:52, lx:0, ly:230, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+  ],
+  'NP|NP-c|NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-60, rx:345, ry:320, lx:0, ly:-358, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-190, y:340}, pm:{x:0, y:-126}, p2:{x:190, y:340}, height:340, lx:0, ly:340},
+    {id:'NP', cx:0, cy:-90, rx:250, ry:168, lx:0, ly:-228, la:'middle'},
+    {id:'NP-c', cx:0, cy:-30, rx:88, ry:66, lx:0, ly:-30, la:'middle'},
+  ],
+  'NP|NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:287, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'NP', cx:0, cy:-85, rx:252, ry:180, lx:0, ly:65, la:'middle'},
+    {id:'NP-c', cx:0, cy:-85, rx:122, ry:92, lx:0, ly:-85, la:'middle'},
+  ],
+  'NP|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:-90, rx:250, ry:188, lx:0, ly:-90, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-116, y:178}, pm:{x:0, y:-62}, p2:{x:116, y:178}, height:178, lx:0, ly:178},
+    {id:'NP', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+  'co-NP|co-NP-c|co-NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-60, rx:345, ry:320, lx:0, ly:-358, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-190, y:340}, pm:{x:0, y:-126}, p2:{x:190, y:340}, height:340, lx:0, ly:340},
+    {id:'co-NP', cx:0, cy:-90, rx:250, ry:168, lx:0, ly:-228, la:'middle'},
+    {id:'co-NP-c', cx:0, cy:-30, rx:88, ry:66, lx:0, ly:-30, la:'middle'},
+  ],
+  'co-NP|co-NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:287, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'co-NP', cx:0, cy:-85, rx:252, ry:180, lx:0, ly:65, la:'middle'},
+    {id:'co-NP-c', cx:0, cy:-85, rx:122, ry:92, lx:0, ly:-85, la:'middle'},
+  ],
+  'co-NP|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:-90, rx:250, ry:188, lx:0, ly:-90, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-116, y:178}, pm:{x:0, y:-62}, p2:{x:116, y:178}, height:178, lx:0, ly:178},
+    {id:'P', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+
+  /* ═══ length 5 — 5 sets ═══ */
+  'P|NP|co-NP|NP-c|co-NP-c': [
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|NP-h': [
+    {id:'NP-h', type:'open-curve', p0:{x:-280, y:223}, pm:{x:-160, y:23}, p2:{x:-40, y:223}, height:223, lx:-160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:358, ry:260, lx:0, ly:-256, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|co-NP-c|co-NP-h': [
+    {id:'co-NP-h', type:'open-curve', p0:{x:40, y:223}, pm:{x:160, y:23}, p2:{x:280, y:223}, height:223, lx:160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|co-NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:358, ry:260, lx:0, ly:-256, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:230, rx:72, ry:52, lx:0, ly:230, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|NP-c|NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-60, rx:345, ry:320, lx:0, ly:-358, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-165, y:340}, pm:{x:0, y:-62}, p2:{x:165, y:340}, height:340, lx:0, ly:340},
+    {id:'NP', cx:0, cy:-90, rx:250, ry:188, lx:-210, ly:-90, la:'start'},
+    {id:'NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+  'P|NP|NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:287, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'NP', cx:0, cy:-85, rx:252, ry:180, lx:-212, ly:-85, la:'start'},
+    {id:'NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-170, rx:76, ry:57, lx:0, ly:-170, la:'middle'},
+  ],
+  'P|NP|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:-270, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:387}, pm:{x:0, y:93}, p2:{x:140, y:387}, height:387, lx:0, ly:387},
+    {id:'NP', cx:0, cy:-100, rx:180, ry:140, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:70, ry:52, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|co-NP|co-NP-c|co-NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-60, rx:345, ry:320, lx:0, ly:-358, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-165, y:340}, pm:{x:0, y:-62}, p2:{x:165, y:340}, height:340, lx:0, ly:340},
+    {id:'co-NP', cx:0, cy:-90, rx:250, ry:188, lx:210, ly:-90, la:'end'},
+    {id:'co-NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+  'P|co-NP|co-NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:287, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'co-NP', cx:0, cy:-85, rx:252, ry:180, lx:212, ly:-85, la:'end'},
+    {id:'co-NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-170, rx:76, ry:57, lx:0, ly:-170, la:'middle'},
+  ],
+  'P|co-NP|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:0, ly:-270, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:175, rx:72, ry:52, lx:0, ly:175, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:387}, pm:{x:0, y:93}, p2:{x:140, y:387}, height:387, lx:0, ly:387},
+    {id:'co-NP', cx:0, cy:-100, rx:180, ry:140, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:70, ry:52, lx:0, ly:-100, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|NP-h': [
+    {id:'NP-h', type:'open-curve', p0:{x:-280, y:223}, pm:{x:-160, y:23}, p2:{x:-40, y:223}, height:223, lx:-160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|co-NP-h': [
+    {id:'co-NP-h', type:'open-curve', p0:{x:40, y:223}, pm:{x:160, y:23}, p2:{x:280, y:223}, height:223, lx:160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:358, ry:260, lx:0, ly:-256, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-280, y:400}, pm:{x:-160, y:23}, p2:{x:-40, y:400}, height:400, lx:-160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:230, rx:72, ry:52, lx:0, ly:230, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|co-NP-c|co-NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:40, y:400}, pm:{x:160, y:23}, p2:{x:280, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|co-NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:230, rx:72, ry:52, lx:0, ly:230, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:260, rx:72, ry:52, lx:0, ly:260, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:430}, pm:{x:0, y:175}, p2:{x:140, y:430}, height:430, lx:0, ly:430},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+  ],
+  'NP|NP-c|NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:-60, rx:345, ry:320, lx:0, ly:-358, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:180, rx:72, ry:52, lx:0, ly:180, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-190, y:340}, pm:{x:0, y:-126}, p2:{x:190, y:340}, height:340, lx:0, ly:340},
+    {id:'NP', cx:0, cy:-90, rx:250, ry:168, lx:0, ly:-228, la:'middle'},
+    {id:'NP-c', cx:0, cy:-30, rx:88, ry:66, lx:0, ly:-30, la:'middle'},
+  ],
+  'NP|NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:-290, ly:2, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:210, rx:72, ry:52, lx:0, ly:210, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-150, y:387}, pm:{x:0, y:128}, p2:{x:150, y:387}, height:387, lx:0, ly:387},
+    {id:'NP', cx:0, cy:-85, rx:252, ry:180, lx:0, ly:65, la:'middle'},
+    {id:'NP-c', cx:0, cy:-85, rx:122, ry:92, lx:0, ly:-85, la:'middle'},
+  ],
+  'co-NP|co-NP-c|co-NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:-60, rx:345, ry:320, lx:0, ly:-358, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:180, rx:72, ry:52, lx:0, ly:180, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-190, y:340}, pm:{x:0, y:-126}, p2:{x:190, y:340}, height:340, lx:0, ly:340},
+    {id:'co-NP', cx:0, cy:-90, rx:250, ry:168, lx:0, ly:-228, la:'middle'},
+    {id:'co-NP-c', cx:0, cy:-30, rx:88, ry:66, lx:0, ly:-30, la:'middle'},
+  ],
+  'co-NP|co-NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:290, ly:2, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:210, rx:72, ry:52, lx:0, ly:210, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-150, y:387}, pm:{x:0, y:128}, p2:{x:150, y:387}, height:387, lx:0, ly:387},
+    {id:'co-NP', cx:0, cy:-85, rx:252, ry:180, lx:0, ly:65, la:'middle'},
+    {id:'co-NP-c', cx:0, cy:-85, rx:122, ry:92, lx:0, ly:-85, la:'middle'},
+  ],
+
+  /* ═══ length 6 — 6 sets ═══ */
+  'P|NP|co-NP|NP-c|co-NP-c|NP-h': [
+    {id:'NP-h', type:'open-curve', p0:{x:-280, y:223}, pm:{x:-160, y:23}, p2:{x:-40, y:223}, height:223, lx:-160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|co-NP-h': [
+    {id:'co-NP-h', type:'open-curve', p0:{x:40, y:223}, pm:{x:160, y:23}, p2:{x:280, y:223}, height:223, lx:160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|PSPACE': [
+    {id:'PSPACE', cx:0, cy:-18, rx:358, ry:260, lx:0, ly:-256, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-280, y:400}, pm:{x:-160, y:23}, p2:{x:-40, y:400}, height:400, lx:-160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:230, rx:72, ry:52, lx:0, ly:230, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|co-NP-c|co-NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:40, y:400}, pm:{x:160, y:23}, p2:{x:280, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|co-NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:230, rx:72, ry:52, lx:0, ly:230, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:260, rx:72, ry:52, lx:0, ly:260, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:430}, pm:{x:0, y:175}, p2:{x:140, y:430}, height:430, lx:0, ly:430},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|NP-c|NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:-60, rx:345, ry:320, lx:0, ly:-358, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:180, rx:72, ry:52, lx:0, ly:180, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-165, y:340}, pm:{x:0, y:-62}, p2:{x:165, y:340}, height:340, lx:0, ly:340},
+    {id:'NP', cx:0, cy:-90, rx:250, ry:188, lx:-210, ly:-90, la:'start'},
+    {id:'NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+  'P|NP|NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:-290, ly:2, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:210, rx:72, ry:52, lx:0, ly:210, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-150, y:387}, pm:{x:0, y:128}, p2:{x:150, y:387}, height:387, lx:0, ly:387},
+    {id:'NP', cx:0, cy:-85, rx:252, ry:180, lx:-212, ly:-85, la:'start'},
+    {id:'NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-170, rx:76, ry:57, lx:0, ly:-170, la:'middle'},
+  ],
+  'P|co-NP|co-NP-c|co-NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:-60, rx:345, ry:320, lx:0, ly:-358, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:180, rx:72, ry:52, lx:0, ly:180, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-165, y:340}, pm:{x:0, y:-62}, p2:{x:165, y:340}, height:340, lx:0, ly:340},
+    {id:'co-NP', cx:0, cy:-90, rx:250, ry:188, lx:210, ly:-90, la:'end'},
+    {id:'co-NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+  'P|co-NP|co-NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:2, rx:360, ry:305, lx:290, ly:2, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:210, rx:72, ry:52, lx:0, ly:210, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-150, y:387}, pm:{x:0, y:128}, p2:{x:150, y:387}, height:387, lx:0, ly:387},
+    {id:'co-NP', cx:0, cy:-85, rx:252, ry:180, lx:212, ly:-85, la:'end'},
+    {id:'co-NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-170, rx:76, ry:57, lx:0, ly:-170, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|NP-h|co-NP-h': [
+    {id:'NP-h', type:'open-curve', p0:{x:-315, y:223}, pm:{x:-160, y:23}, p2:{x:-5, y:223}, height:223, lx:-160, ly:223},
+    {id:'co-NP-h', type:'open-curve', p0:{x:5, y:223}, pm:{x:160, y:23}, p2:{x:315, y:223}, height:223, lx:160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-280, y:400}, pm:{x:-160, y:23}, p2:{x:-40, y:400}, height:400, lx:-160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|co-NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:40, y:400}, pm:{x:160, y:23}, p2:{x:280, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:230, rx:72, ry:52, lx:0, ly:230, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:-75, cy:240, rx:60, ry:40, lx:-75, ly:240, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-325, y:400}, pm:{x:-160, y:23}, p2:{x:5, y:400}, height:400, lx:-160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:260, rx:72, ry:52, lx:0, ly:260, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:430}, pm:{x:0, y:175}, p2:{x:140, y:430}, height:430, lx:0, ly:430},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|co-NP-c|co-NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:75, cy:240, rx:60, ry:40, lx:75, ly:240, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-5, y:400}, pm:{x:160, y:23}, p2:{x:325, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|co-NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:260, rx:72, ry:52, lx:0, ly:260, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:430}, pm:{x:0, y:175}, p2:{x:140, y:430}, height:430, lx:0, ly:430},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+  ],
+  'NP|NP-c|NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:-30, rx:345, ry:320, lx:0, ly:-328, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:210, rx:72, ry:52, lx:0, ly:210, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:370}, pm:{x:0, y:128}, p2:{x:140, y:370}, height:370, lx:0, ly:370},
+    {id:'NP-h', type:'open-curve', p0:{x:-260, y:370}, pm:{x:0, y:-126}, p2:{x:260, y:370}, height:370, lx:-250, ly:370},
+    {id:'NP', cx:0, cy:-90, rx:250, ry:168, lx:0, ly:-228, la:'middle'},
+    {id:'NP-c', cx:0, cy:-30, rx:88, ry:66, lx:0, ly:-30, la:'middle'},
+  ],
+  'co-NP|co-NP-c|co-NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:-30, rx:345, ry:320, lx:0, ly:-328, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:210, rx:72, ry:52, lx:0, ly:210, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:370}, pm:{x:0, y:128}, p2:{x:140, y:370}, height:370, lx:0, ly:370},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-260, y:370}, pm:{x:0, y:-126}, p2:{x:260, y:370}, height:370, lx:250, ly:370},
+    {id:'co-NP', cx:0, cy:-90, rx:250, ry:168, lx:0, ly:-228, la:'middle'},
+    {id:'co-NP-c', cx:0, cy:-30, rx:88, ry:66, lx:0, ly:-30, la:'middle'},
+  ],
+
+  /* ═══ length 7 — 7 sets ═══ */
+  'P|NP|co-NP|NP-c|co-NP-c|NP-h|co-NP-h': [
+    {id:'NP-h', type:'open-curve', p0:{x:-315, y:223}, pm:{x:-160, y:23}, p2:{x:-5, y:223}, height:223, lx:-160, ly:223},
+    {id:'co-NP-h', type:'open-curve', p0:{x:5, y:223}, pm:{x:160, y:23}, p2:{x:315, y:223}, height:223, lx:160, ly:223},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-280, y:400}, pm:{x:-160, y:23}, p2:{x:-40, y:400}, height:400, lx:-160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|co-NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:40, y:400}, pm:{x:160, y:23}, p2:{x:280, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:230, rx:72, ry:52, lx:0, ly:230, la:'middle'},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:-75, cy:240, rx:60, ry:40, lx:-75, ly:240, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-325, y:400}, pm:{x:-160, y:23}, p2:{x:5, y:400}, height:400, lx:-160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:260, rx:72, ry:52, lx:0, ly:260, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:430}, pm:{x:0, y:175}, p2:{x:140, y:430}, height:430, lx:0, ly:430},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:-8, la:'middle'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|co-NP-c|co-NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:75, cy:240, rx:60, ry:40, lx:75, ly:240, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-5, y:400}, pm:{x:160, y:23}, p2:{x:325, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|co-NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:260, rx:72, ry:52, lx:0, ly:260, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:430}, pm:{x:0, y:175}, p2:{x:140, y:430}, height:430, lx:0, ly:430},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:-8, la:'middle'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|NP-c|NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:-30, rx:345, ry:320, lx:0, ly:-328, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:210, rx:72, ry:52, lx:0, ly:210, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:370}, pm:{x:0, y:128}, p2:{x:140, y:370}, height:370, lx:0, ly:370},
+    {id:'NP-h', type:'open-curve', p0:{x:-260, y:370}, pm:{x:0, y:-62}, p2:{x:260, y:370}, height:370, lx:-250, ly:370},
+    {id:'NP', cx:0, cy:-90, rx:250, ry:188, lx:-210, ly:-90, la:'start'},
+    {id:'NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-170, rx:76, ry:57, lx:0, ly:-170, la:'middle'},
+  ],
+  'P|co-NP|co-NP-c|co-NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:-30, rx:345, ry:320, lx:0, ly:-328, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:210, rx:72, ry:52, lx:0, ly:210, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:370}, pm:{x:0, y:128}, p2:{x:140, y:370}, height:370, lx:0, ly:370},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-260, y:370}, pm:{x:0, y:-62}, p2:{x:260, y:370}, height:370, lx:250, ly:370},
+    {id:'co-NP', cx:0, cy:-90, rx:250, ry:188, lx:210, ly:-90, la:'end'},
+    {id:'co-NP-c', cx:0, cy:25, rx:76, ry:57, lx:0, ly:25, la:'middle'},
+    {id:'P', cx:0, cy:-180, rx:76, ry:57, lx:0, ly:-180, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|NP-h|co-NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-315, y:400}, pm:{x:-160, y:23}, p2:{x:-5, y:400}, height:400, lx:-160, ly:400},
+    {id:'co-NP-h', type:'open-curve', p0:{x:5, y:400}, pm:{x:160, y:23}, p2:{x:315, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:-75, cy:240, rx:60, ry:40, lx:-75, ly:240, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-325, y:400}, pm:{x:-160, y:23}, p2:{x:5, y:400}, height:400, lx:-160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|co-NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:75, cy:240, rx:60, ry:40, lx:75, ly:240, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-5, y:400}, pm:{x:160, y:23}, p2:{x:325, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:260, rx:72, ry:52, lx:0, ly:260, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:430}, pm:{x:0, y:175}, p2:{x:140, y:430}, height:430, lx:0, ly:430},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:-75, cy:240, rx:60, ry:40, lx:-75, ly:240, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-175, y:400}, pm:{x:-75, y:170}, p2:{x:25, y:400}, height:400, lx:-75, ly:400},
+    {id:'NP-h', type:'open-curve', p0:{x:-375, y:400}, pm:{x:-160, y:23}, p2:{x:55, y:400}, height:400, lx:-300, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|co-NP-c|co-NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:75, cy:240, rx:60, ry:40, lx:75, ly:240, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-25, y:400}, pm:{x:75, y:170}, p2:{x:175, y:400}, height:400, lx:75, ly:400},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-55, y:400}, pm:{x:160, y:23}, p2:{x:375, y:400}, height:400, lx:300, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+
+  /* ═══ length 8 — 8 sets ═══ */
+  'P|NP|co-NP|NP-c|co-NP-c|NP-h|co-NP-h|PSPACE': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-315, y:400}, pm:{x:-160, y:23}, p2:{x:-5, y:400}, height:400, lx:-160, ly:400},
+    {id:'co-NP-h', type:'open-curve', p0:{x:5, y:400}, pm:{x:160, y:23}, p2:{x:315, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:-75, cy:240, rx:60, ry:40, lx:-75, ly:240, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-325, y:400}, pm:{x:-160, y:23}, p2:{x:5, y:400}, height:400, lx:-160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|co-NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:75, cy:240, rx:60, ry:40, lx:75, ly:240, la:'middle'},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-5, y:400}, pm:{x:160, y:23}, p2:{x:325, y:400}, height:400, lx:160, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:55, rx:360, ry:295, lx:0, ly:-218, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:260, rx:72, ry:52, lx:0, ly:260, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-140, y:430}, pm:{x:0, y:175}, p2:{x:140, y:430}, height:430, lx:0, ly:430},
+    {id:'NP', cx:-92, cy:-8, rx:228, ry:170, lx:-217, ly:86, la:'start'},
+    {id:'co-NP', cx:92, cy:-8, rx:228, ry:170, lx:217, ly:86, la:'end'},
+    {id:'NP-c', cx:-215, cy:-8, rx:65, ry:50, lx:-215, ly:-8, la:'middle'},
+    {id:'co-NP-c', cx:215, cy:-8, rx:65, ry:50, lx:215, ly:-8, la:'middle'},
+    {id:'P', cx:0, cy:-8, rx:65, ry:50, lx:0, ly:-8, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:-75, cy:240, rx:60, ry:40, lx:-75, ly:240, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-175, y:400}, pm:{x:-75, y:170}, p2:{x:25, y:400}, height:400, lx:-75, ly:400},
+    {id:'NP-h', type:'open-curve', p0:{x:-375, y:400}, pm:{x:-160, y:23}, p2:{x:55, y:400}, height:400, lx:-300, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|co-NP-c|co-NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:75, cy:240, rx:60, ry:40, lx:75, ly:240, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-25, y:400}, pm:{x:75, y:170}, p2:{x:175, y:400}, height:400, lx:75, ly:400},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-55, y:400}, pm:{x:160, y:23}, p2:{x:375, y:400}, height:400, lx:300, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|NP-h|co-NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:110, rx:390, ry:440, lx:0, ly:-308, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:415, rx:72, ry:48, lx:0, ly:415, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-422, y:630}, pm:{x:-160, y:23}, p2:{x:102, y:630}, height:630, lx:-300, ly:630},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-102, y:630}, pm:{x:160, y:23}, p2:{x:422, y:630}, height:630, lx:300, ly:630},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:-75, cy:240, rx:60, ry:40, lx:-75, ly:240, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-175, y:400}, pm:{x:-75, y:170}, p2:{x:25, y:400}, height:400, lx:-75, ly:400},
+    {id:'NP-h', type:'open-curve', p0:{x:-375, y:400}, pm:{x:-160, y:23}, p2:{x:55, y:400}, height:400, lx:-300, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|co-NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:75, cy:240, rx:60, ry:40, lx:75, ly:240, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-25, y:400}, pm:{x:75, y:170}, p2:{x:175, y:400}, height:400, lx:75, ly:400},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-55, y:400}, pm:{x:160, y:23}, p2:{x:375, y:400}, height:400, lx:300, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+
+  /* ═══ length 9 — 9 sets ═══ */
+  'P|NP|co-NP|NP-c|co-NP-c|NP-h|co-NP-h|PSPACE|PSPACE-c': [
+    {id:'PSPACE', cx:0, cy:110, rx:390, ry:440, lx:0, ly:-308, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:415, rx:72, ry:48, lx:0, ly:415, la:'middle'},
+    {id:'NP-h', type:'open-curve', p0:{x:-422, y:630}, pm:{x:-160, y:23}, p2:{x:102, y:630}, height:630, lx:-300, ly:630},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-102, y:630}, pm:{x:160, y:23}, p2:{x:422, y:630}, height:630, lx:300, ly:630},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:-75, cy:240, rx:60, ry:40, lx:-75, ly:240, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-175, y:400}, pm:{x:-75, y:170}, p2:{x:25, y:400}, height:400, lx:-75, ly:400},
+    {id:'NP-h', type:'open-curve', p0:{x:-375, y:400}, pm:{x:-160, y:23}, p2:{x:55, y:400}, height:400, lx:-300, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'P|NP|co-NP|NP-c|co-NP-c|co-NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:10, rx:375, ry:310, lx:0, ly:-278, la:'middle'},
+    {id:'PSPACE-c', cx:75, cy:240, rx:60, ry:40, lx:75, ly:240, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-25, y:400}, pm:{x:75, y:170}, p2:{x:175, y:400}, height:400, lx:75, ly:400},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-55, y:400}, pm:{x:160, y:23}, p2:{x:375, y:400}, height:400, lx:300, ly:400},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+  'NP|co-NP|NP-c|co-NP-c|NP-h|co-NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:110, rx:390, ry:440, lx:0, ly:-308, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:415, rx:72, ry:48, lx:0, ly:415, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-150, y:630}, pm:{x:0, y:337}, p2:{x:150, y:630}, height:630, lx:0, ly:630},
+    {id:'NP-h', type:'open-curve', p0:{x:-472, y:630}, pm:{x:-160, y:23}, p2:{x:152, y:630}, height:630, lx:-380, ly:630},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-152, y:630}, pm:{x:160, y:23}, p2:{x:472, y:630}, height:630, lx:380, ly:630},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+  ],
+
+  /* ═══ length 10 — 10 sets ═══ */
+  'P|NP|co-NP|NP-c|co-NP-c|NP-h|co-NP-h|PSPACE|PSPACE-c|PSPACE-h': [
+    {id:'PSPACE', cx:0, cy:110, rx:390, ry:440, lx:0, ly:-308, la:'middle'},
+    {id:'PSPACE-c', cx:0, cy:415, rx:72, ry:48, lx:0, ly:415, la:'middle'},
+    {id:'PSPACE-h', type:'open-curve', p0:{x:-150, y:630}, pm:{x:0, y:337}, p2:{x:150, y:630}, height:630, lx:0, ly:630},
+    {id:'NP-h', type:'open-curve', p0:{x:-472, y:630}, pm:{x:-160, y:23}, p2:{x:152, y:630}, height:630, lx:-380, ly:630},
+    {id:'co-NP-h', type:'open-curve', p0:{x:-152, y:630}, pm:{x:160, y:23}, p2:{x:472, y:630}, height:630, lx:380, ly:630},
+    {id:'NP', cx:-105, cy:-45, rx:215, ry:160, rotation:35, lx:-215, ly:-120, la:'middle'},
+    {id:'co-NP', cx:105, cy:-45, rx:215, ry:160, rotation:-35, lx:215, ly:-120, la:'middle'},
+    {id:'NP-c', cx:-160, cy:87, rx:50, ry:34, lx:-160, ly:87, la:'middle'},
+    {id:'co-NP-c', cx:160, cy:87, rx:50, ry:34, lx:160, ly:87, la:'middle'},
+    {id:'P', cx:0, cy:-100, rx:50, ry:38, lx:0, ly:-100, la:'middle'},
+  ],
+
+};
+
+/* ── scenarioKey ───────────────────────────────────────────────────────────────
+ * Canonical scenario key: IDs sorted by containment order, joined with '|'. */
+const _SCENARIO_ORDER = ['P','NP','co-NP','NP-c','co-NP-c','NP-h','co-NP-h','PSPACE','PSPACE-c','PSPACE-h'];
+const _SCENARIO_ORDER_MAP = new Map(_SCENARIO_ORDER.map((id, i) => [id, i]));
+
+function scenarioKey(activeSet) {
+  if (!activeSet || activeSet.size === 0) return '';
+  return [...activeSet]
+    .sort((a, b) => (_SCENARIO_ORDER_MAP.get(a) ?? 99) - (_SCENARIO_ORDER_MAP.get(b) ?? 99))
+    .join('|');
+}
+
+/* ── _parabolaFromPoints ──────────────────────────────────────────────────────
+ * Builds solidPath + leftTail + rightTail from a simple geometric description.
+ * All inputs in display coords (origin = canvas centre, y upward).
+ *
+ * Required:
+ *   p0  = {x,y}  a point on the left  branch (defines parabola width/depth)
+ *   pm  = {x,y}  bowl bottom
+ *   p2  = {x,y}  a point on the right branch
+ *   height       y-level where BOTH arm tips end in the final (rotated) diagram
+ *
+ * Optional:
+ *   rotate     = degrees (default 0)
+ *   tailLength = dashed-tail length beyond each arm tip (default 60)
+ *
+ * ── Algorithm ─────────────────────────────────────────────────────────────────
+ * 1. Fit parabola y = a·x² + pm.y through p0 and pm.
+ * 2. Compute x_arm: x position at y_arm, where y_arm = height + large_margin
+ *    so that AFTER any reasonable rotation, both arm tips are still above height.
+ *    Margin = x_arm_approx · 2 + 100  (guarantees t0,t1 ∈ [0,1] for |rotate|<63°)
+ * 3. Build a symmetric Bézier from (−x_arm, y_arm) to (+x_arm, y_arm) through pm:
+ *    cpY = (8·pm.y − 2·y_arm) / 6  (vertical tangents, exact bowl depth)
+ * 4. Rotate all four Bézier control points around (0, height) by `rotate` degrees.
+ * 5. Bisect within [0, 0.5) and (0.5, 1] to find t₀, t₁ where rotated curve
+ *    crosses y = height.  Both ts are always inside [0,1] by design.
+ * 6. De Casteljau's algorithm extracts the exact sub-Bézier [t₀, t₁].
+ *    Both endpoints are at y = height. ✓
+ * 7. Tails extend tangentially from each endpoint for `tailLength` units.
+ * ────────────────────────────────────────────────────────────────────────── */
+function _parabolaFromPoints(sh) {
+  const {p0, pm, p2, height, rotate = 0, tailLength = 60} = sh;
+
+  // ── 1. Parabola coefficient (vertex at pm.x) ─────────────────────────────
+  const dx0 = p0.x - pm.x;
+  // y = a·(x−pm.x)² + pm.y,  a = (p0.y−pm.y)/(p0.x−pm.x)²
+
+  // ── 2. Arm y with margin so both rotated tips stay above height ──────────
+  const x_approx  = Math.abs(dx0) * Math.sqrt(Math.max(0, (height - pm.y) / (p0.y - pm.y)));
+  const rad        = rotate * Math.PI / 180;
+  const tanAbs     = Math.abs(Math.tan(rad));
+  const margin     = x_approx * (tanAbs + 1) + 100;
+  const y_arm      = height + margin;
+  const dx_arm     = Math.abs(dx0) * Math.sqrt(Math.max(0, (y_arm - pm.y) / (p0.y - pm.y)));
+  const cpY        = (8 * pm.y - 2 * y_arm) / 6;
+
+  // ── 3. Bézier control points symmetric around pm.x ───────────────────────
+  const B0 = {x: pm.x - dx_arm, y: y_arm};
+  const B1 = {x: pm.x - dx_arm, y: cpY};
+  const B2 = {x: pm.x + dx_arm, y: cpY};
+  const B3 = {x: pm.x + dx_arm, y: y_arm};
+
+  // ── 4. Rotate around (pm.x, height) ──────────────────────────────────────
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const rcx = pm.x;
+  function rot(pt) {
+    const dx = pt.x - rcx, dy = pt.y - height;
+    return {x: rcx + dx*cos - dy*sin, y: height + dx*sin + dy*cos};
+  }
+  const [rB0, rB1, rB2, rB3] = [B0, B1, B2, B3].map(rot);
+
+  // ── 5. Parametric evaluation and bisection ────────────────────────────────
+  function evalB(t) {
+    const mt = 1-t;
+    return {
+      x: mt*mt*mt*rB0.x + 3*mt*mt*t*rB1.x + 3*mt*t*t*rB2.x + t*t*t*rB3.x,
+      y: mt*mt*mt*rB0.y + 3*mt*mt*t*rB1.y + 3*mt*t*t*rB2.y + t*t*t*rB3.y
+    };
+  }
+  function derivB(t) {
+    const mt=1-t;
+    return {
+      x: 3*(mt*mt*(rB1.x-rB0.x)+2*mt*t*(rB2.x-rB1.x)+t*t*(rB3.x-rB2.x)),
+      y: 3*(mt*mt*(rB1.y-rB0.y)+2*mt*t*(rB2.y-rB1.y)+t*t*(rB3.y-rB2.y))
+    };
+  }
+  function bisect(lo, hi) {
+    for (let i=0; i<64; i++) {
+      if (hi-lo < 1e-10) break;
+      const mid = (lo+hi)/2;
+      if ((evalB(mid).y - height) * (evalB(lo).y - height) <= 0) hi=mid; else lo=mid;
+    }
+    return (lo+hi)/2;
+  }
+  const t0 = bisect(0,     0.499);
+  const t1 = bisect(0.501, 1);
+
+  // ── 6. De Casteljau's algorithm: exact sub-Bézier [t0, t1] ───────────────
+  function split(P0r, P1r, P2r, P3r, t) {
+    const lerp = (a,b,t) => ({x: a.x+(b.x-a.x)*t, y: a.y+(b.y-a.y)*t});
+    const Q10=lerp(P0r,P1r,t), Q11=lerp(P1r,P2r,t), Q12=lerp(P2r,P3r,t);
+    const Q20=lerp(Q10,Q11,t), Q21=lerp(Q11,Q12,t);
+    const Q30=lerp(Q20,Q21,t);
+    return {
+      left:  [P0r, Q10, Q20, Q30],
+      right: [Q30, Q21, Q12, P3r]
+    };
+  }
+  const s0      = split(rB0, rB1, rB2, rB3, t0);
+  const t1r     = (t1-t0) / (1-t0);
+  const s1      = split(...s0.right, t1r);
+  const [sA, sB, sC, sD] = s1.left;   // exact sub-Bézier from t0 to t1
+
+  // ── 7. Tails: tangential extensions from arm endpoints ────────────────────
+  const dLeft  = derivB(t0);   // tangent at left arm (points toward bowl → invert)
+  const dRight = derivB(t1);   // tangent at right arm (points away from bowl)
+  function normalized(v) {
+    const len = Math.sqrt(v.x*v.x + v.y*v.y) || 1;
+    return {x:v.x/len, y:v.y/len};
+  }
+  const nL  = normalized({x:-dLeft.x,  y:-dLeft.y});   // outward from left
+  const nR  = normalized({x: dRight.x, y: dRight.y});   // outward from right
+  const T0  = {x: Math.round(sA.x+nL.x*tailLength), y: Math.round(sA.y+nL.y*tailLength)};
+  const T2  = {x: Math.round(sD.x+nR.x*tailLength), y: Math.round(sD.y+nR.y*tailLength)};
+
+  // Default label: midpoint between arm-tip midpoint and tail-end midpoint
+  const midArmX=(sA.x+sD.x)/2, midArmY=(sA.y+sD.y)/2;
+  const midTailX=(T0.x+T2.x)/2, midTailY=(T0.y+T2.y)/2;
+  const r = v => Math.round(v*10)/10;
+
+  return {
+    ...sh,
+    solidPath:   `M ${r(sA.x)} ${r(sA.y)} C ${r(sB.x)} ${r(sB.y)} ${r(sC.x)} ${r(sC.y)} ${r(sD.x)} ${r(sD.y)}`,
+    leftTail:    `M ${r(sA.x)} ${r(sA.y)} L ${T0.x} ${T0.y}`,
+    rightTail:   `M ${r(sD.x)} ${r(sD.y)} L ${T2.x} ${T2.y}`,
+    labelX:      sh.lx  ?? Math.round((midArmX+midTailX)/2),
+    labelY:      sh.ly  ?? Math.round((midArmY+midTailY)/2),
+    labelAnchor: sh.la  ?? 'middle',
+  };
+}
+
+/* ── toSVGCoords ──────────────────────────────────────────────────────────────
+ * 1. If an open-curve uses the simplified p0/pm/p2 format, expand it first.
+ * 2. Convert all coordinates from display (origin=centre, y↑) to SVG (top-left, y↓):
+ *      x_svg = x + 400      y_svg = 250 − y  ──────────────────────────── */
+const _SVG_OX = 400, _SVG_OY = 250;
+function _convertPathToSVG(pathStr) {
+  const tokens = pathStr.match(/[MmCcLlZz]|[-+]?[0-9]*\.?[0-9]+/g) || [];
+  const out = []; let i = 0;
+  while (i < tokens.length) {
+    const tok = tokens[i];
+    if (/[MmCcLlZz]/.test(tok)) { out.push(tok); i++; continue; }
+    const x = parseFloat(tokens[i]); i++;
+    const y = parseFloat(tokens[i]); i++;
+    out.push((x + _SVG_OX).toString());
+    out.push((_SVG_OY - y).toString());
+  }
+  return out.join(' ');
+}
+function toSVGCoords(shape) {
+  // Expand simplified parabola format before coordinate conversion
+  const s = (shape.type === 'open-curve' && ('p0' in shape || 'p0x' in shape))
+    ? _parabolaFromPoints(
+        // Support legacy p0x/p2x/armY/tailLength format transparently
+        'p0x' in shape
+          ? { ...shape,
+              p0: {x: shape.p0x, y: shape.armY},
+              p2: {x: shape.p2x, y: shape.armY},
+              height: shape.armY + (shape.tailLength ?? 80) }
+          : shape
+      )
+    : Object.assign({}, shape);
+  if (s.type === 'open-curve') {
+    s.solidPath  = _convertPathToSVG(s.solidPath);
+    s.leftTail   = _convertPathToSVG(s.leftTail);
+    s.rightTail  = _convertPathToSVG(s.rightTail);
+    s.labelX     = s.labelX + _SVG_OX;
+    s.labelY     = _SVG_OY - s.labelY;
+  } else {
+    s.cx = s.cx + _SVG_OX;  s.cy = _SVG_OY - s.cy;
+    s.lx = s.lx + _SVG_OX;  s.ly = _SVG_OY - s.ly;
+  }
+  return s;
+}
+
+/* SCENARIOS — O(1) lookup map. Shapes converted to SVG coords once at startup. */
+const SCENARIOS = new Map(
+  Object.entries(SCENARIO_DECLARATIONS).map(([key, shapes]) =>
+    [key, shapes.map(toSVGCoords)]
+  )
+);
+
+
+
+/* getLabelPosition — kept as fallback for label morphing. */
+
+function getLabelPosition(shape, allShapes) {
+  const { id, cx, cy, rx, ry } = shape;
+  const has = id2 => allShapes && allShapes.some(s => s.id === id2);
+  const FS = 15;   // uniform font size for all labels
+  switch (id) {
+    case 'NP': {
+      const isDual = cx < 400;
+      if (isDual) {
+        const anyHard = has('NP-h') || has('co-NP-h');
+        if (anyHard) {
+          return { x: 185, y: 370, anchor: 'middle', fs: FS };
+        }
+        const hasNPC2 = has('NP-c');
+        if (!hasNPC2) return { x: cx - Math.round(rx * 0.55), y: cy, anchor: 'middle', fs: FS };
+        return { x: cx - Math.round(rx * 0.55), y: cy - Math.round(ry * 0.55), anchor: 'start', fs: FS };
+      }
+      // Left mid-height when P+NP-C both present (minor axis layout)
+      if (has('P') && has('NP-c')) {
+        return { x: cx - rx + 40, y: cy, anchor: 'start', fs: FS };
+      }
+      if (has('NP-h')) {
+        // NP-C only, no P → label bottom center
+        return { x: cx, y: cy + ry - 30, anchor: 'middle', fs: FS };
+      }
+      return { x: cx, y: cy - ry + 30, anchor: 'middle', fs: FS };
+    }
+    case 'co-NP': {
+      const isDual = cx > 400;
+      if (isDual) {
+        const anyHard = has('NP-h') || has('co-NP-h');
+        if (anyHard) {
+          return { x: 615, y: 370, anchor: 'middle', fs: FS };
+        }
+        const hasCoNPC2 = has('co-NP-c');
+        if (!hasCoNPC2) return { x: cx + Math.round(rx * 0.55), y: cy, anchor: 'middle', fs: FS };
+        return { x: cx + Math.round(rx * 0.55), y: cy - Math.round(ry * 0.55), anchor: 'end', fs: FS };
+      }
+      // Right mid-height when P+co-NP-C both present (minor axis layout)
+      if (has('P') && has('co-NP-c')) {
+        return { x: cx + rx - 40, y: cy, anchor: 'end', fs: FS };
+      }
+      if (has('co-NP-h')) {
+        // co-NP-C only, no P → label bottom center
+        return { x: cx, y: cy + ry - 30, anchor: 'middle', fs: FS };
+      }
+      return { x: cx, y: cy - ry + 30, anchor: 'middle', fs: FS };
+    }
+    case 'P':
+      return { x: cx, y: cy, anchor: 'middle', fs: FS };
+    case 'NP-c':
+      return { x: cx, y: cy, anchor: 'middle', fs: FS };
+    case 'co-NP-c':
+      return { x: cx, y: cy, anchor: 'middle', fs: FS };
+    case 'PSPACE-c':
+      return { x: cx, y: cy, anchor: 'middle', fs: FS };
+    case 'PSPACE': {
+      const isStandalone = !has('NP') && !has('co-NP') && !has('P');
+      if (isStandalone) {
+        // When PSPACE-Hard present, label goes bottom (like NP with NP-Hard)
+        if (has('PSPACE-h')) return { x: cx, y: cy + ry - 30, anchor: 'middle', fs: FS };
+        return { x: cx, y: cy - ry + 45, anchor: 'middle', fs: FS };
+      }
+      // pOnly + PSPACE-Hard: label at bottom like NP with NP-Hard
+      if (!has('NP') && !has('co-NP') && has('P') && has('PSPACE-h')) {
+        return { x: cx, y: cy, anchor: 'middle', fs: FS };
+      }
+      const hasDual = has('NP') && has('co-NP');
+      if (hasDual) {
+        return { x: 400, y: cy + ry - 22, anchor: 'middle', fs: FS };
+      }
+      const hasHard = has('NP-h') || has('co-NP-h');
+      if (hasHard) {
+        return { x: 400, y: cy + ry - 22, anchor: 'middle', fs: FS };
+      }
+      // npOnly/conpOnly no-hard: label at top of PSPACE (above NP/co-NP).
+      return { x: 400, y: cy - ry + 20, anchor: 'middle', fs: FS };
+    }
+    default:
+      return { x: cx, y: cy, anchor: 'middle', fs: FS };
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION 5 — SVG RENDERER
+════════════════════════════════════════════════════════════════ */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/* Shared ease-in-out (quadratic). Used by all RAF morphs. */
+const easeIO = t => t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+const svgEl = (tag, attrs={}) => {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  return el;
+};
+
+/* Cached sidebar-open state — mirrors body.sidebar-open class.
+   Set/unset in toggleSidebar(); read O(1) in updateToggleIcon(). */
+let _sidebarOpen = true;   // body starts with class="sidebar-open"
+
+/* Guard: buildSVGDefs() is called on every executeUpdate(); without this guard it
+   recreates 10 feGaussianBlur/feMerge/feDropShadow filter elements on every
+   checkbox click even when nothing changed. Cost: O(1) check → early return. */
+let _defsTheme = null;
+function buildSVGDefs() {
+  const theme = _isLight ? 'light' : 'dark';
+  if (_defsTheme === theme) return;   // filters already correct for this theme
+  _defsTheme = theme;
+  const defs = DOM.svgDefs || (DOM.svgDefs = document.getElementById('svg-defs'));
+  // Preserve BOTH lens clip-paths across rebuilds (clearing them causes the artifact).
+  const savedClipNP   = defs.querySelector('#lens-np-clip');
+  const savedClipCoNP = defs.querySelector('#lens-conp-clip');
+  defs.innerHTML = '';
+  if (savedClipNP)   defs.appendChild(savedClipNP);
+  if (savedClipCoNP) defs.appendChild(savedClipCoNP);
+  for (const cls of Object.values(CLASS_DEFINITIONS)) {
+    const sid = cls.sid;   // precomputed in CLASS_DEFINITIONS — no regex at runtime
+    const f   = svgEl('filter', { id:`glow-${sid}`, x:'-30%', y:'-30%', width:'160%', height:'160%' });
+    if (_isLight) {
+      // Light mode: very subtle drop-shadow, no glow bloom
+      const drop = svgEl('feDropShadow', {
+        dx:'0', dy:'1', stdDeviation:'2',
+        'flood-color': cls.styleDark.stroke,   // use dark colour for contrast
+        'flood-opacity':'0.18',
+      });
+      f.appendChild(drop);
+    } else {
+      // Dark mode: soft glow bloom
+      const b = svgEl('feGaussianBlur', { in:'SourceGraphic', stdDeviation:'3.5', result:'blurred' });
+      const m = svgEl('feMerge');
+      m.appendChild(svgEl('feMergeNode', { in:'blurred' }));
+      m.appendChild(svgEl('feMergeNode', { in:'SourceGraphic' }));
+      f.appendChild(b); f.appendChild(m);
+    }
+    defs.appendChild(f);
+  }
+}
+
+/**
+ * NP∩co-NP lens overlay — uses DUAL nested clipPaths for pixel-perfect intersection.
+ * Outer clip: NP ellipse (with any rotation). Inner clip: co-NP ellipse.
+ * A full-canvas rect is clipped first by NP, then by co-NP → gives exactly NP∩co-NP.
+ * This avoids clip-path coordinate system issues with rotated elements.
+ */
+function buildIntersectionGroup(shapes) {
+  const np   = shapes.find(s => s.id==='NP');
+  const conp = shapes.find(s => s.id==='co-NP');
+  if (!np || !conp) return null;
+
+  const lensStroke = _isLight ? '#78500a' : '#c9a84c';
+  const lensFill   = _isLight ? '#a07820' : '#8a7530';
+  const lensLblClr = _isLight ? '#5c3d06' : '#e0c060';
+
+  // Ensure both clipPaths exist in defs
+  const svgDefs = DOM.svgDefs || (DOM.svgDefs = document.getElementById('svg-defs'));
+
+  function ensureClip(id) {
+    let cp = svgDefs.querySelector(`#${id}`);
+    if (!cp) { cp = svgEl('clipPath',{id}); svgDefs.appendChild(cp); }
+    return cp;
+  }
+
+  // NP clipPath
+  const cpNP = ensureClip('lens-np-clip');
+  const npEl = svgEl('ellipse',{cx:np.cx,cy:np.cy,rx:np.rx,ry:np.ry});
+  if (np.rotation) npEl.setAttribute('transform',`rotate(${np.rotation},${np.cx},${np.cy})`);
+  cpNP.innerHTML=''; cpNP.appendChild(npEl);
+
+  // co-NP clipPath
+  const cpCoNP = ensureClip('lens-conp-clip');
+  const coNPEl = svgEl('ellipse',{cx:conp.cx,cy:conp.cy,rx:conp.rx,ry:conp.ry});
+  if (conp.rotation) coNPEl.setAttribute('transform',`rotate(${conp.rotation},${conp.cx},${conp.cy})`);
+  cpCoNP.innerHTML=''; cpCoNP.appendChild(coNPEl);
+
+  // Outer group: clipped by NP
+  const g    = svgEl('g', { class:'cls-group intersection-group' });
+  const gNP  = svgEl('g', { 'clip-path':'url(#lens-np-clip)' });
+  // Inner group: clipped by co-NP
+  const gCNP = svgEl('g', { 'clip-path':'url(#lens-conp-clip)' });
+
+  // Filled rect covers the entire SVG canvas → result is the exact NP∩co-NP region
+  const fillRect = svgEl('rect', {
+    x:'-20', y:'-20', width:'840', height:'540',
+    fill:lensFill, 'fill-opacity':_isLight?'0.18':'0.11',
+    stroke:lensStroke, 'stroke-opacity':_isLight?'0.50':'0.28',
+    'stroke-width':'0',
+  });
+  gCNP.appendChild(fillRect);
+  gNP.appendChild(gCNP);
+  g.appendChild(gNP);
+
+  const pSh    = shapes.find(s=>s.id==='P'&&s.type!=='open-curve');
+  const labelY = (np.rotation)
+    ? Math.round((np.cy+conp.cy)/2-50)
+    : pSh ? Math.round(pSh.cy - pSh.ry - 30)
+    : Math.round((np.cy+conp.cy)/2);
+  const lbl = svgEl('text',{
+    x:'400',y:labelY,'text-anchor':'middle','dominant-baseline':'middle',
+    fill:lensLblClr,'fill-opacity':'0.78',
+    'font-family':'EB Garamond, Georgia, serif',
+    'font-style':'italic','font-size':'13','pointer-events':'none',
+  });
+  lbl.textContent = 'NP ∩ co-NP';
+  g.appendChild(lbl);
+  return g;
+}
+
+function renderDiagram(shapes) {
+  const root  = DOM.root  || (DOM.root  = document.getElementById('diagram-root'));
+  const empty = DOM.empty || (DOM.empty = document.getElementById('empty-state'));
+  root.innerHTML = '';
+
+  if (shapes.length === 0) { empty.classList.remove('hidden'); return; }
+  empty.classList.add('hidden');
+  buildSVGDefs();
+
+  for (const sh of shapes) root.appendChild(buildShapeGroup(sh, shapes));
+
+  const lens = buildIntersectionGroup(shapes);
+  if (lens) root.appendChild(lens);
+}
+
+function buildShapeGroup(shape, allShapes) {
+  return shape.type === 'open-curve'
+    ? buildOpenCurveGroup(shape)
+    : buildEllipseGroup(shape, allShapes);
+}
+
+function buildEllipseGroup(shape, allShapes) {
+  const cls = CLASS_DEFINITIONS[shape.id];
+  const st  = getStyle(cls);
+  const sid = cls.sid;   // precomputed — no regex
+
+  // Label position comes directly from the scenario descriptor (lx/ly/la).
+  // getLabelPosition() is no longer called at render time.
+  const lx = shape.lx ?? shape.cx;
+  const ly = shape.ly ?? shape.cy;
+  const la = shape.la ?? 'middle';
+
+  const g = svgEl('g',{class:`cls-group cls-${sid}`,'data-class-id':shape.id});
+  const t = svgEl('title'); t.textContent=`${cls.fullName} (${cls.id})`; g.appendChild(t);
+
+  g.appendChild(svgEl('ellipse', Object.assign({
+    cx:shape.cx, cy:shape.cy, rx:shape.rx, ry:shape.ry,
+    fill:st.fill, 'fill-opacity':st.fillOpacity,
+    stroke:st.stroke, 'stroke-opacity':st.strokeOpacity,
+    'stroke-width':st.strokeWidth,
+    filter:`url(#glow-${sid})`,
+  }, shape.rotation ? { transform:`rotate(${shape.rotation},${shape.cx},${shape.cy})` } : {})));
+
+  const txt = svgEl('text',{
+    x:lx, y:ly,
+    'text-anchor':la, 'dominant-baseline':'middle',
+    fill:st.stroke, 'fill-opacity':'0.95',
+    'font-family':'EB Garamond, Georgia, serif',
+    'font-style':'italic', 'font-size':'15', 'font-weight':'500',
+    'pointer-events':'none',
+  });
+  txt.textContent = cls.label;
+  g.appendChild(txt);
+  return g;
+}
+
+/**
+ * Open-curve for NP-h / co-NP-h / PSPACE-h.
+ * Three paths: solid main arc + two dashed tails.
+ * Shape fields: solidPath, leftTail, rightTail, labelX, labelY, labelAnchor.
+ */
+function buildOpenCurveGroup(shape) {
+  const cls = CLASS_DEFINITIONS[shape.id];
+  const st  = getStyle(cls);
+  const sid = cls.sid;
+  const clr = st.stroke;
+  const sw  = st.strokeWidth;
+
+  const g = svgEl('g',{class:`cls-group cls-${sid}`,'data-class-id':shape.id});
+  const t = svgEl('title'); t.textContent=`${cls.fullName} (${cls.id})`; g.appendChild(t);
+
+  g.appendChild(svgEl('path',{
+    d:shape.solidPath, fill:'none',
+    stroke:clr, 'stroke-opacity':st.strokeOpacity,
+    'stroke-width':sw, 'stroke-linecap':'round',
+    'data-role':'solid-arc',
+  }));
+  g.appendChild(svgEl('path',{
+    d:shape.leftTail, fill:'none',
+    stroke:clr, 'stroke-opacity':'0.48',
+    'stroke-width':sw, 'stroke-dasharray':'5 4', 'stroke-linecap':'round',
+    'data-role':'left-tail',
+  }));
+  g.appendChild(svgEl('path',{
+    d:shape.rightTail, fill:'none',
+    stroke:clr, 'stroke-opacity':'0.48',
+    'stroke-width':sw, 'stroke-dasharray':'5 4', 'stroke-linecap':'round',
+    'data-role':'right-tail',
+  }));
+  const lbl = svgEl('text',{
+    x:shape.labelX, y:shape.labelY,
+    'text-anchor':shape.labelAnchor, 'dominant-baseline':'middle',
+    fill:clr, 'fill-opacity':'0.92',
+    'font-family':'EB Garamond, Georgia, serif',
+    'font-style':'italic', 'font-size':'15', 'font-weight':'500',
+    'pointer-events':'none',
+  });
+  lbl.textContent = cls.label;
+  g.appendChild(lbl);
+
+  if (shape.extraLabel) {
+    const el2 = svgEl('text', {
+      x: shape.extraLabel.x, y: shape.extraLabel.y,
+      'text-anchor': shape.extraLabel.anchor || 'middle',
+      'dominant-baseline': 'middle', 'data-role': 'extra-label',
+      fill: clr, 'fill-opacity': '0.78',
+      'font-family': 'EB Garamond, Georgia, serif',
+      'font-style': 'italic', 'font-size': '13', 'font-weight': '500',
+      'pointer-events': 'none',
+    });
+    el2.textContent = shape.extraLabel.text;
+    g.appendChild(el2);
+  }
+  return g;
+}
+
+
+
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION 6 — SIDEBAR + DYNAMIC LIVE RENDERER
+════════════════════════════════════════════════════════════════ */
+
+/* ── Visual-only checkbox sync ──
+   prevApplied: snapshot PRIMA dell'update — usato per diff e aggiornare
+   solo i checkbox il cui stato è davvero cambiato (O(changed) vs O(all)). */
+function syncCheckboxes(applied, prevApplied) {
+  if (DOM.chkMap) {
+    for (const [id, {chk, item}] of DOM.chkMap) {
+      const isOn  = applied.has(id);
+      // Skip DOM write when state unchanged — cheapest possible path
+      if (prevApplied && prevApplied.has(id) === isOn) continue;
+      chk.checked = isOn;
+      item.classList.toggle('checked', isOn);
+    }
+  }
+  // Keep download button in sync with selection state
+  const empty = applied.size === 0;
+  const dlBtn = DOM.dlBtn || (DOM.dlBtn = document.getElementById('btn-download'));
+  if (dlBtn) { dlBtn.classList.toggle('dl-disabled', empty); dlBtn.disabled = empty; }
+  const dlMobile = DOM.dlMobile || (DOM.dlMobile = document.getElementById('btn-mobile-download'));
+  if (dlMobile) { dlMobile.classList.toggle('dl-disabled', empty); dlMobile.disabled = empty; }
+}
+
+/* ── Exit a group: animate out then remove from DOM ── */
+function exitGroup(g) {
+  if (g._exiting) return;
+  g._exiting = true;
+  if (g._geoRaf)   { cancelAnimationFrame(g._geoRaf);   g._geoRaf   = null; }
+  if (g._curveRaf) { cancelAnimationFrame(g._curveRaf); g._curveRaf = null; }
+  g.classList.remove('cls-entering');
+  g.classList.add('cls-exiting');
+  setTimeout(() => g.remove(), 280);
+}
+
+/*
+ * rafMorph(el, toVals, dur, rafKey, owner)
+ * Animate SVG attributes from current to target values via RAF.
+ * Reliable cross-browser; works for cx/cy/rx/ry on SVG elements.
+ */
+function rafMorph(el, toVals, dur, rafKey, owner) {
+  const host = owner || el;
+  if (host[rafKey]) cancelAnimationFrame(host[rafKey]);
+  const from   = {};
+  for (const k of Object.keys(toVals)) from[k] = parseFloat(el.getAttribute(k)) || 0;
+  const start  = performance.now();
+  const tick   = now => {
+    const t = Math.min(1, (now - start) / dur);
+    const e = easeIO(t);
+    for (const k of Object.keys(toVals))
+      el.setAttribute(k, (from[k] + (toVals[k] - from[k]) * e).toFixed(2));
+    host[rafKey] = t < 1 ? requestAnimationFrame(tick) : null;
+  };
+  host[rafKey] = requestAnimationFrame(tick);
+}
+
+/* ── Smooth geometry morph for an existing group ── */
+function morphGroup(g, shape, allShapes) {
+  // Ellipse shapes in SCENARIO_DECLARATIONS have no 'type' field (undefined).
+  // Open-curves have type:'open-curve'. Use !== to distinguish correctly.
+  if (shape.type !== 'open-curve') {
+    const el  = g.querySelector('ellipse');
+    const txt = g.querySelector('text');
+    const targetRot = shape.rotation || 0;
+
+    if (el) {
+      if (g._geoRaf) { cancelAnimationFrame(g._geoRaf); g._geoRaf = null; }
+      const fromCx  = parseFloat(el.getAttribute('cx'))  || 0;
+      const fromCy  = parseFloat(el.getAttribute('cy'))  || 0;
+      const fromRx  = parseFloat(el.getAttribute('rx'))  || 0;
+      const fromRy  = parseFloat(el.getAttribute('ry'))  || 0;
+      const curTf   = el.getAttribute('transform') || '';
+      const rotM    = curTf.match(/rotate\(\s*([^,\s)]+)/);
+      const fromRot = rotM ? parseFloat(rotM[1]) : 0;
+      const start   = performance.now();
+      const dur     = 520;
+      const tick = now => {
+        const t   = Math.min(1, (now - start) / dur);
+        const e   = easeIO(t);
+        const cx  = fromCx + (shape.cx - fromCx) * e;
+        const cy  = fromCy + (shape.cy - fromCy) * e;
+        const rx  = fromRx + (shape.rx - fromRx) * e;
+        const ry  = fromRy + (shape.ry - fromRy) * e;
+        const rot = fromRot + (targetRot - fromRot) * e;
+        el.setAttribute('cx', cx.toFixed(1));
+        el.setAttribute('cy', cy.toFixed(1));
+        el.setAttribute('rx', rx.toFixed(1));
+        el.setAttribute('ry', ry.toFixed(1));
+        if (Math.abs(rot) > 0.01 || Math.abs(fromRot) > 0.01)
+          el.setAttribute('transform', `rotate(${rot.toFixed(2)},${cx.toFixed(2)},${cy.toFixed(2)})`);
+        else
+          el.removeAttribute('transform');
+        // Fused label update — no extra RAF
+        if (g._txtEl && g._txtTarget) {
+          g._txtEl.setAttribute('x', (g._txtStart.x + (g._txtTarget.x - g._txtStart.x)*e).toFixed(1));
+          g._txtEl.setAttribute('y', (g._txtStart.y + (g._txtTarget.y - g._txtStart.y)*e).toFixed(1));
+        }
+        g._geoRaf = t < 1 ? requestAnimationFrame(tick) : null;
+      };
+      g._geoRaf = requestAnimationFrame(tick);
+    }
+    if (txt) {
+      // Label position comes from scenario descriptor (lx/ly/la) — no getLabelPosition call.
+      const tlx = shape.lx ?? shape.cx;
+      const tly = shape.ly ?? shape.cy;
+      const tla = shape.la ?? 'middle';
+      txt.setAttribute('text-anchor', tla);
+      txt.setAttribute('font-size', '15');
+      g._txtTarget = { x: tlx, y: tly };
+      g._txtStart  = { x: parseFloat(txt.getAttribute('x')) || tlx,
+                       y: parseFloat(txt.getAttribute('y')) || tly };
+      g._txtEl     = txt;
+    }
+  } else {
+    // open-curve: smooth interpolation of all 12 Bezier + tail parameters via RAF.
+    const allPaths = g.querySelectorAll('path');
+    const p0 = g.querySelector('path[data-role="solid-arc"]')  || allPaths[0] || null;
+    const p1 = g.querySelector('path[data-role="left-tail"]')  || allPaths[1] || null;
+    const p2 = g.querySelector('path[data-role="right-tail"]') || allPaths[2] || null;
+    const txt = g.querySelector('text');
+
+    // All field names come directly from SCENARIO_DECLARATIONS (no aliasing needed)
+    const solidPath   = shape.solidPath;
+    const leftTail    = shape.leftTail;
+    const rightTail   = shape.rightTail;
+    const labelX      = shape.labelX;
+    const labelY      = shape.labelY;
+    const labelAnchor = shape.labelAnchor;
+
+    // No change → update label only, skip animation
+    if (p0 && p1 && p2
+      && p0.getAttribute('d') === solidPath
+      && p1.getAttribute('d') === leftTail
+      && p2.getAttribute('d') === rightTail) {
+      if (txt) {
+        txt.setAttribute('x', labelX); txt.setAttribute('y', labelY);
+        txt.setAttribute('text-anchor', labelAnchor);
+        txt.setAttribute('font-size', '15');
+      }
+      return;
+    }
+
+    /*
+     * Smooth bowl morph: interpolate all 8 Bezier + 4 tail params.
+     * Regex: M x0 y0 C cx0 yc1 cx1 yc2 x1 y1
+     */
+    const BOWL_RE = /^M\s*([\d.-]+)\s+([\d.-]+)\s+C\s*([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)$/;
+    const TAIL_RE = /^M\s*([\d.-]+)\s+([\d.-]+)\s+L\s*([\d.-]+)\s+([\d.-]+)$/;
+
+    const curSolid = p0 ? p0.getAttribute('d') : '';
+    const ms = curSolid.match(BOWL_RE);
+    const ns = solidPath.match(BOWL_RE);
+    const ml = p1 ? p1.getAttribute('d').match(TAIL_RE) : null;
+    const nl = leftTail.match(TAIL_RE);
+    const mr = p2 ? p2.getAttribute('d').match(TAIL_RE) : null;
+    const nr = rightTail.match(TAIL_RE);
+
+    const canSmooth = ms && ns && ml && nl && mr && nr;
+
+    if (canSmooth) {
+      if (g._curveRaf) cancelAnimationFrame(g._curveRaf);
+
+      const [, fx0, fy0, fcx0, fyc1, fcx1, fyc2, fx1, fy1] = ms.map(Number);
+      const [, fl_x0, fl_y0, fl_xt, fl_yt] = ml.map(Number);
+      const [, fr_x0, fr_y0, fr_xt, fr_yt] = mr.map(Number);
+      const [, tx0, ty0, tcx0, tyc1, tcx1, tyc2, tx1, ty1] = ns.map(Number);
+      const [, tl_x0, tl_y0, tl_xt, tl_yt] = nl.map(Number);
+      const [, tr_x0, tr_y0, tr_xt, tr_yt] = nr.map(Number);
+      const lblXStart = txt ? (parseFloat(txt.getAttribute('x')) || labelX) : 0;
+      const lblYStart = txt ? (parseFloat(txt.getAttribute('y')) || labelY) : 0;
+
+      const dur = 520;
+      const start = performance.now();
+      const lerp  = (a, b, e) => (a + (b-a)*e).toFixed(2);
+
+      const tickCurve = now => {
+        const t = Math.min(1, (now - start) / dur);
+        const e = easeIO(t);
+        if (p0) p0.setAttribute('d',
+          `M ${lerp(fx0,tx0,e)} ${lerp(fy0,ty0,e)} C ${lerp(fcx0,tcx0,e)} ${lerp(fyc1,tyc1,e)} ${lerp(fcx1,tcx1,e)} ${lerp(fyc2,tyc2,e)} ${lerp(fx1,tx1,e)} ${lerp(fy1,ty1,e)}`);
+        if (p1) p1.setAttribute('d', `M ${lerp(fl_x0,tl_x0,e)} ${lerp(fl_y0,tl_y0,e)} L ${lerp(fl_xt,tl_xt,e)} ${lerp(fl_yt,tl_yt,e)}`);
+        if (p2) p2.setAttribute('d', `M ${lerp(fr_x0,tr_x0,e)} ${lerp(fr_y0,tr_y0,e)} L ${lerp(fr_xt,tr_xt,e)} ${lerp(fr_yt,tr_yt,e)}`);
+        if (txt) {
+          txt.setAttribute('x', lerp(lblXStart, labelX, e));
+          txt.setAttribute('y', lerp(lblYStart, labelY, e));
+        }
+        g._curveRaf = t < 1 ? requestAnimationFrame(tickCurve) : null;
+      };
+      if (txt) {
+        txt.setAttribute('text-anchor', labelAnchor);
+        txt.setAttribute('font-size', '15');
+      }
+      g._curveRaf = requestAnimationFrame(tickCurve);
+    } else {
+      // Fallback: cross-fade when paths aren't parseable bowls
+      g.style.transition = 'opacity .22s ease';
+      g.style.opacity    = '0';
+      setTimeout(() => {
+        if (p0) p0.setAttribute('d', solidPath);
+        if (p1) p1.setAttribute('d', leftTail);
+        if (p2) p2.setAttribute('d', rightTail);
+        if (txt) {
+          txt.setAttribute('x', labelX); txt.setAttribute('y', labelY);
+          txt.setAttribute('text-anchor', labelAnchor);
+          txt.setAttribute('font-size', '15');
+        }
+        _syncExtraLabel(g, shape);
+        g.style.transition = 'opacity .22s ease';
+        g.style.opacity    = '1';
+      }, 240);
+    }
+    _syncExtraLabel(g, shape);
+  }
+}
+
+/* Sync or remove the extra-label text in an open-curve group. */
+function _syncExtraLabel(g, shape) {
+  const existing = g.querySelector('[data-role="extra-label"]');
+  if (shape.extraLabel) {
+    const el = existing || (() => {
+      const el = svgEl('text', {
+        'data-role': 'extra-label', 'dominant-baseline': 'middle',
+        'font-family': 'EB Garamond, Georgia, serif', 'font-style': 'italic',
+        'font-size': '13', 'font-weight': '500', 'pointer-events': 'none',
+      });
+      g.appendChild(el); return el;
+    })();
+    el.setAttribute('x', shape.extraLabel.x);
+    el.setAttribute('y', shape.extraLabel.y);
+    el.setAttribute('text-anchor', shape.extraLabel.anchor || 'middle');
+    el.setAttribute('fill', getStyle(CLASS_DEFINITIONS[shape.id]).stroke);
+    el.setAttribute('fill-opacity', '0.78');
+    el.textContent = shape.extraLabel.text;
+  } else if (existing) {
+    existing.remove();
+  }
+}
+
+/*
+ * insertAtZOrder(root, g, id)
+ * Place new group at the correct SVG z-position without moving existing groups.
+ * Lower renderPriority = earlier in DOM (behind).
+ * Higher renderPriority = later (in front, e.g. P=30 is always on top).
+ */
+function insertAtZOrder(root, g, id) {
+  const pri  = CLASS_DEFINITIONS[id]?.renderPriority ?? 50;
+  const live = [...root.querySelectorAll('[data-class-id]:not(.cls-exiting)')];
+  for (const sib of live) {
+    const sibPri = CLASS_DEFINITIONS[sib.dataset.classId]?.renderPriority ?? 50;
+    if (sibPri > pri) { root.insertBefore(g, sib); return; }
+  }
+  root.appendChild(g);
+}
+
+/* ── Insert lens BEFORE P so P is always on top for mouse events ── */
+function insertLensAtZOrder(root, lensEl) {
+  const P = root.querySelector('[data-class-id="P"]:not(.cls-exiting)');
+  if (P) root.insertBefore(lensEl, P);
+  else   root.appendChild(lensEl);
+}
+
+/* ── Persistent lens: create once, morph in-place forever ── */
+/*
+ * updateLens(root, shapes, hasNewEntrants)
+ *
+ * Uses SVG clipPath approach: the intersection zone is rendered as an NP-shaped
+ * ellipse (with its rotation) clipped to the co-NP region. This handles both
+ * axis-aligned and rotated ellipses exactly. The clipPath is stored in #svg-defs
+ * and updated live in sync with the ongoing RAF morphs via lensAnimTick.
+ */
+function updateLens(root, shapes, hasNewEntrants) {
+  const np   = shapes.find(s => s.id === 'NP'    && s.type !== 'open-curve');
+  const conp = shapes.find(s => s.id === 'co-NP' && s.type !== 'open-curve');
+
+  if (_lensRebuildT) { clearTimeout(_lensRebuildT); _lensRebuildT = null; }
+  if (_lensRafId)   { cancelAnimationFrame(_lensRafId); _lensRafId = null; }
+
+  if (!np || !conp) {
+    if (_lensEl) {
+      const dying = _lensEl; _lensEl = null; _lensNPKey = null;
+      dying.style.transition = 'opacity .22s ease';
+      dying.style.opacity    = '0';
+      setTimeout(() => dying.remove(), 250);
+    }
+    return;
+  }
+
+  const npRot   = np.rotation   || 0;
+  const conpRot = conp.rotation || 0;
+  const npKey   = `${np.cx},${np.cy},${np.rx},${np.ry},${npRot}`;
+
+  const lensStroke = _isLight ? '#78500a' : '#c9a84c';
+  const lensFill   = _isLight ? '#a07820' : '#8a7530';
+  const lensLblClr = _isLight ? '#5c3d06' : '#e0c060';
+  const lensFillOp = _isLight ? '0.18'    : '0.11';
+  const lensStrkOp = _isLight ? '0.50'    : '0.28';
+
+  /* Sync an ellipse-based clipPath in svg-defs */
+  const _defsEl = DOM.svgDefs || (DOM.svgDefs = document.getElementById('svg-defs'));
+  function syncClipEl(id, cx, cy, rx, ry, rot) {
+    let cp = _defsEl.querySelector(`#${id}`);
+    if (!cp) { cp = svgEl('clipPath', { id }); _defsEl.appendChild(cp); }
+    let cel = cp.querySelector('ellipse');
+    if (!cel) { cel = svgEl('ellipse'); cp.appendChild(cel); }
+    cel.setAttribute('cx', cx); cel.setAttribute('cy', cy);
+    cel.setAttribute('rx', rx); cel.setAttribute('ry', ry);
+    if (rot) cel.setAttribute('transform', `rotate(${rot},${cx},${cy})`);
+    else     cel.removeAttribute('transform');
+  }
+
+  /* Compute label Y for NP∩co-NP:
+     - dualMode+hard (rotated): centre of the two ellipses minus 50
+     - no P, no NP-C, no co-NP-C: at mid-height (cy) for visual coherence with NP/co-NP labels
+     - has P: 30px above P (rises out of the way)
+     - no P: always mid-height (cy), even if NP-C/co-NP-C are present
+     - has P: 30px above P's top border */
+  function computeLabelY() {
+    if (np.rotation) return Math.round((np.cy + conp.cy) / 2 - 50);
+    // Rise only when P is selected — align with NP/co-NP label height
+    const pSh = shapes.find(s => s.id === 'P' && s.type !== 'open-curve');
+    if (pSh) return Math.round(np.cy - np.ry * 0.55);
+    return Math.round((np.cy + conp.cy) / 2);
+  }
+
+  function buildLensEl() {
+    // Dual nested clipping: rect clipped by NP, then by co-NP → exactly NP∩co-NP
+    syncClipEl('lens-np-clip',   np.cx,   np.cy,   np.rx,   np.ry,   npRot);
+    syncClipEl('lens-conp-clip', conp.cx, conp.cy, conp.rx, conp.ry, conpRot);
+
+    const g    = svgEl('g', { class:'intersection-group' });
+    const gNP  = svgEl('g', { 'clip-path':'url(#lens-np-clip)' });
+    const gCNP = svgEl('g', { 'clip-path':'url(#lens-conp-clip)' });
+
+    // Full-canvas rect — clipped to NP∩co-NP by the nested groups
+    const fillRect = svgEl('rect', {
+      x:'-20', y:'-20', width:'840', height:'540',
+      fill: lensFill, 'fill-opacity': lensFillOp,
+      stroke:'none',
+    });
+    gCNP.appendChild(fillRect);
+    gNP.appendChild(gCNP);
+    g.appendChild(gNP);
+
+    const lbl = svgEl('text', {
+      x:'400', y: computeLabelY(),
+      'text-anchor':'middle', 'dominant-baseline':'middle',
+      fill: lensLblClr, 'fill-opacity':'1',
+      'font-family':'EB Garamond, Georgia, serif',
+      'font-style':'italic', 'font-size':'13',
+      'font-weight': _isLight ? '700' : '500',
+      'pointer-events':'none',
+    });
+    lbl.textContent = 'NP ∩ co-NP';
+    g.appendChild(lbl);
+    return g;
+  }
+
+  function placeLens(g) {
+    const P = root.querySelector('[data-class-id="P"]:not(.cls-exiting)');
+    if (P) root.insertBefore(g, P); else root.appendChild(g);
+  }
+
+  if (!_lensEl || !_lensEl.isConnected) {
+    const delay = hasNewEntrants ? 420 : 0;
+    _lensRebuildT = setTimeout(() => {
+      _lensRebuildT = null;
+      const g = buildLensEl();
+      g.style.opacity = '0'; g.style.transition = 'opacity .40s ease';
+      _lensEl = g; _lensNPKey = npKey;
+      placeLens(g);
+      requestAnimationFrame(() => requestAnimationFrame(() => { g.style.opacity = '1'; }));
+    }, delay);
+
+  } else {
+    // Lens already visible — sync BOTH clip paths to the live morphing ellipses each RAF frame.
+    const lbl      = _lensEl.querySelector('text');
+    const lblYStart = lbl ? (parseFloat(lbl.getAttribute('y')) || 0) : 0;
+    const lblYEnd   = computeLabelY();
+    const ANIM_DUR  = 540;
+    const start     = performance.now();
+
+    // Cache clip ellipse refs once (stable for the duration of this morph)
+    const _svgDefs  = DOM.svgDefs || (DOM.svgDefs = document.getElementById('svg-defs'));
+    const _cpNPel   = _svgDefs.querySelector('#lens-np-clip ellipse');
+    const _cpCoNPel = _svgDefs.querySelector('#lens-conp-clip ellipse');
+
+    // Cache live ellipse refs ONCE before entering the RAF loop —
+    // avoids two querySelector calls (each touching DOM) on every 60fps frame.
+    const _npLiveEl  = root.querySelector('[data-class-id="NP"]:not(.cls-exiting) ellipse');
+    const _conpLiveEl= root.querySelector('[data-class-id="co-NP"]:not(.cls-exiting) ellipse');
+
+    function lensAnimTick(now) {
+      if (!_lensEl || !_lensEl.isConnected) { _lensRafId = null; return; }
+      const t = Math.min(1, (now - start) / ANIM_DUR);
+      const e = easeIO(t);
+
+      // Track live NP ellipse → update #lens-np-clip
+      if (_cpNPel && _npLiveEl) {
+        _cpNPel.setAttribute('cx', _npLiveEl.getAttribute('cx'));
+        _cpNPel.setAttribute('cy', _npLiveEl.getAttribute('cy'));
+        _cpNPel.setAttribute('rx', _npLiveEl.getAttribute('rx'));
+        _cpNPel.setAttribute('ry', _npLiveEl.getAttribute('ry'));
+        const tf = _npLiveEl.getAttribute('transform');
+        if (tf) _cpNPel.setAttribute('transform', tf); else _cpNPel.removeAttribute('transform');
+      }
+
+      // Track live co-NP ellipse → update #lens-conp-clip
+      if (_cpCoNPel && _conpLiveEl) {
+        _cpCoNPel.setAttribute('cx', _conpLiveEl.getAttribute('cx'));
+        _cpCoNPel.setAttribute('cy', _conpLiveEl.getAttribute('cy'));
+        _cpCoNPel.setAttribute('rx', _conpLiveEl.getAttribute('rx'));
+        _cpCoNPel.setAttribute('ry', _conpLiveEl.getAttribute('ry'));
+        const ctf = _conpLiveEl.getAttribute('transform');
+        if (ctf) _cpCoNPel.setAttribute('transform', ctf); else _cpCoNPel.removeAttribute('transform');
+      }
+
+      if (lbl) lbl.setAttribute('y', Math.round(lblYStart + (lblYEnd - lblYStart) * e));
+      _lensRafId = t < 1 ? requestAnimationFrame(lensAnimTick) : null;
+    }
+
+    _lensNPKey = npKey;
+    // Immediately sync both clip paths to target geometry
+    syncClipEl('lens-np-clip',   np.cx,   np.cy,   np.rx,   np.ry,   npRot);
+    syncClipEl('lens-conp-clip', conp.cx, conp.cy, conp.rx, conp.ry, conpRot);
+    placeLens(_lensEl);
+    _lensRafId = requestAnimationFrame(lensAnimTick);
+  }
+}
+
+/* ═══ SCENARIO TRANSITION ═══════════════════════════════════════
+ * transitionToScenario(newShapes)
+ *
+ * Pure animation layer — takes a pre-computed shape array and
+ * animates from the current DOM state to it.
+ *
+ * Responsibilities:
+ *   • Exit groups whose ID is no longer in newShapes
+ *   • Morph existing groups to their new geometry in-place
+ *   • Enter new groups with staggered animation
+ *   • Update/rebuild the NP∩co-NP lens overlay
+ *   • Schedule auto-fit after animations settle
+ *
+ * This function has NO knowledge of user input, dependency
+ * resolution, or scenario lookup — it only animates shapes.
+ * Decoupling it from executeUpdate() makes both testable and
+ * makes adding new animation styles straightforward.
+ */
+function transitionToScenario(newShapes) {
+  const root  = DOM.root  || (DOM.root  = document.getElementById('diagram-root'));
+  const empty = DOM.empty || (DOM.empty = document.getElementById('empty-state'));
+
+  if (newShapes.length === 0) {
+    root.querySelectorAll('.cls-group').forEach(exitGroup);
+    if (_lensEl) {
+      _lensEl.style.opacity = '0';
+      setTimeout(() => { _lensEl?.remove(); _lensEl = null; _lensNPKey = null; }, 280);
+    }
+    if (_lensRebuildT) { clearTimeout(_lensRebuildT); _lensRebuildT = null; }
+    setTimeout(() => { root.innerHTML = ''; _lensEl = null; _lensNPKey = null; }, 300);
+    empty.classList.remove('hidden');
+    scheduleFit([]);
+    return;
+  }
+
+  empty.classList.add('hidden');
+  buildSVGDefs();
+
+  const newById = new Map(newShapes.map(s => [s.id, s]));
+
+  // Snapshot currently live (non-exiting) groups
+  const live = new Map();
+  root.querySelectorAll('[data-class-id]:not(.cls-exiting)').forEach(g =>
+    live.set(g.dataset.classId, g)
+  );
+
+  // Exit groups that are no longer in the new scenario
+  for (const [id, g] of live) {
+    if (!newById.has(id)) exitGroup(g);
+  }
+
+  // Morph existing groups in-place; enter new ones with stagger
+  let enterIdx       = 0;
+  let hasNewEntrants = false;
+  for (const shape of newShapes) {
+    const existing = live.get(shape.id);
+    if (existing && !existing._exiting) {
+      const wasOpenCurve = !!existing.querySelector('path[d]');
+      const isOpenCurve  = shape.type === 'open-curve';
+      if (wasOpenCurve !== isOpenCurve) {
+        // Type changed (rare): exit old, enter new
+        exitGroup(existing);
+        const ng = buildShapeGroup(shape, newShapes);
+        ng.classList.add('cls-entering');
+        ng.style.animationDelay = (enterIdx++ * 52) + 'ms';
+        insertAtZOrder(root, ng, shape.id);
+      } else {
+        // Smooth in-place RAF morph — no DOM movement, no animation restart
+        morphGroup(existing, shape, newShapes);
+      }
+    } else {
+      const ng = buildShapeGroup(shape, newShapes);
+      ng.classList.add('cls-entering');
+      ng.style.animationDelay = (enterIdx++ * 52) + 'ms';
+      insertAtZOrder(root, ng, shape.id);
+      hasNewEntrants = true;
+    }
+  }
+
+  // Update lens — only rebuilds if NP/co-NP geometry actually changed
+  updateLens(root, newShapes, hasNewEntrants);
+
+  // Auto-fit: after animations finish, smoothly zoom/pan to show full scene
+  scheduleFit(newShapes);
+}
+
+
+/* ═══ CORE LIVE UPDATE ══════════════════════════════════════════
+ * executeUpdate()
+ *
+ * Dispatcher: resolves user input → scenario key → shapes →
+ * hands off to transitionToScenario().
+ *
+ * This function owns:
+ *   • Dependency resolution  (resolveImplicitDependencies)
+ *   • Parent promotion       (explicit ← applied)
+ *   • State mutation         (appState.applied)
+ *   • Checkbox sync          (syncCheckboxes)
+ *   • Scenario lookup        (SCENARIOS.get)
+ *
+ * It does NOT own animation — that belongs to transitionToScenario().
+ */
+function executeUpdate() {
+  const res = resolveImplicitDependencies(appState.explicit);
+
+  // Promote: auto-resolved parents become independent explicit selections.
+  // Effect: deselecting NP-Hard will NOT auto-remove NP-C / NP if the user
+  // had also selected them directly before.
+  for (const id of res) appState.explicit.add(id);
+  const prevApplied = appState.applied;   // snapshot for O(changed) checkbox diff
+  appState.applied = res;
+  syncCheckboxes(res, prevApplied);
+
+  // O(1) scenario lookup — geometry is pre-declared in SCENARIO_DECLARATIONS
+  const key       = scenarioKey(res);
+  const newShapes = SCENARIOS.get(key);
+  if (!newShapes) {
+    // This should never happen — all valid combinations are pre-declared.
+    console.warn('[Complexity] Unknown scenario key:', key);
+    return;
+  }
+
+  transitionToScenario(newShapes);
+}
+
+// Cached CTM for tooltip hit-testing.
+// getScreenCTM() forces a synchronous layout recalc — very expensive on mousemove.
+// We cache it and invalidate only when zoom/pan changes (applyViewTransform).
+let _ctmCache = null;
+function _invalidateCTM() { _ctmCache = null; }
+function _getCtm() {
+  if (!_ctmCache) _ctmCache = _getRoot().getScreenCTM();
+  return _ctmCache;
+}
+(function initTooltip() {
+  const tip  = document.getElementById('diagram-tooltip');
+  const tLbl = tip.querySelector('.tip-label');
+  const tSub = tip.querySelector('.tip-sub');
+  let   hideT = null;
+  let   curId = null;
+
+  function reposition(x, y) {
+    const TW = tip.offsetWidth||185, TH = tip.offsetHeight||54;
+    const vw = window.innerWidth,    vh = window.innerHeight;
+    tip.style.left = (x+14+TW>vw ? x-TW-10 : x+14) + 'px';
+    tip.style.top  = (y+10+TH>vh ? y-TH-6  : y+10) + 'px';
+  }
+
+  function showTip(label, sub, color, x, y) {
+    clearTimeout(hideT);
+    tLbl.innerHTML = color
+      ? `<span class="tip-dot" style="background:${color};box-shadow:0 0 6px ${color}99"></span>${label}`
+      : label;
+    tSub.textContent = sub;
+    tip.classList.add('visible');
+    reposition(x, y);
+  }
+  function hideTip() {
+    hideT = setTimeout(() => { tip.classList.remove('visible'); curId = null; }, 90);
+  }
+
+  /*
+   * Geometric hit-test: is screen point (cx,cy) inside a (possibly rotated) ellipse?
+   * Uses the diagram-root CTM to convert screen → diagram coordinates.
+   */
+  function getDiagramPt(svg, clientX, clientY) {
+    const ctm = _getCtm();
+    if (!ctm) return null;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX; pt.y = clientY;
+    return pt.matrixTransform(ctm.inverse());
+  }
+
+  function insideEllipse(dpx, dpy, el) {
+    const cx  = parseFloat(el.getAttribute('cx'))  || 0;
+    const cy  = parseFloat(el.getAttribute('cy'))  || 0;
+    const rx  = parseFloat(el.getAttribute('rx'))  || 0;
+    const ry  = parseFloat(el.getAttribute('ry'))  || 0;
+    const tf  = el.getAttribute('transform') || '';
+    const m   = tf.match(/rotate\(\s*([\d.-]+)/);
+    const rot = m ? parseFloat(m[1]) * Math.PI / 180 : 0;
+    const dx  = dpx - cx, dy = dpy - cy;
+    const dx2 =  dx*Math.cos(rot) + dy*Math.sin(rot);
+    const dy2 = -dx*Math.sin(rot) + dy*Math.cos(rot);
+    return (dx2*dx2/(rx*rx) + dy2*dy2/(ry*ry)) < 1;
+  }
+
+  // Constant array hoisted out of isInLens — avoids re-allocation on every mousemove
+  const _lensHigherIds = ['NP-c','co-NP-c','P'];
+
+  function isInLens(svg, clientX, clientY) {
+    if (!_lensEl || !_lensEl.isConnected) return false;
+    const dp = getDiagramPt(svg, clientX, clientY);
+    if (!dp) return false;
+
+    const root   = _getRoot();
+    const npEl   = root.querySelector('[data-class-id="NP"]:not(.cls-exiting) ellipse');
+    const coNPEl = root.querySelector('[data-class-id="co-NP"]:not(.cls-exiting) ellipse');
+    if (!npEl || !coNPEl) return false;
+    if (!insideEllipse(dp.x, dp.y, npEl) || !insideEllipse(dp.x, dp.y, coNPEl)) return false;
+
+    // Cursor is inside both NP and co-NP → intersection.
+    // But prefer labeled foreground elements if cursor is inside them.
+    for (const id of _lensHigherIds) {
+      const el = root.querySelector(`[data-class-id="${id}"]:not(.cls-exiting) ellipse`);
+      if (el && insideEllipse(dp.x, dp.y, el)) return false;
+    }
+    return true;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const svg = DOM.diagramSvg || (DOM.diagramSvg = document.getElementById('diagram-svg'));
+
+    svg.addEventListener('mousemove', e => {
+      // Geometric lens check first (robust against clip-path pointer-events quirks)
+      if (isInLens(svg, e.clientX, e.clientY)) {
+        clearTimeout(hideT);
+        if (curId !== '__lens') { curId = '__lens'; showTip('NP ∩ co-NP', 'Intersection of NP and co-NP', '#c9a84c', e.clientX, e.clientY); }
+        else reposition(e.clientX, e.clientY);
+        return;
+      }
+
+      // Walk up from actual target to find a labelled group
+      let el = e.target;
+      while (el && el !== svg) {
+        if (el._exiting) { hideTip(); return; }
+
+        if (el.classList?.contains('intersection-group')) {
+          clearTimeout(hideT);
+          if (curId !== '__lens') { curId = '__lens'; showTip('NP ∩ co-NP', 'Intersection of NP and co-NP', '#c9a84c', e.clientX, e.clientY); }
+          else reposition(e.clientX, e.clientY);
+          return;
+        }
+
+        if (el.dataset?.classId && !el.classList?.contains('intersection-group')) {
+          const cls = CLASS_DEFINITIONS[el.dataset.classId];
+          if (cls) {
+            clearTimeout(hideT);
+            const color = getStyle(cls).stroke;
+            if (curId !== cls.id) { curId = cls.id; showTip(cls.id, cls.fullName, color, e.clientX, e.clientY); }
+            else reposition(e.clientX, e.clientY);
+            return;
+          }
+        }
+
+        el = el.parentElement;
+      }
+      hideTip();
+    });
+
+    svg.addEventListener('mouseleave', hideTip);
+    svg.addEventListener('mousedown',  hideTip);
+  });
+})();
+
+/* ═══ SIDEBAR ════════════════════════════════════════════════════ */
+function buildSidebar() {
+  const list = DOM.classList || (DOM.classList = document.getElementById('class-list'));
+  list.innerHTML = '';
+
+  /* ── Single delegated change-listener on the container (replaces N per-item
+     listeners). No closure-per-item allocation; one handler for all checkboxes.
+     Benchmark: 10 addEventListener calls → 1. ── */
+  if (!list._delegated) {
+    list._delegated = true;
+    list.addEventListener('change', e => {
+      const chk = e.target;
+      if (!chk.classList.contains('cls-check')) return;
+      const id = chk.dataset.classId;
+      if (chk.checked) appState.explicit.add(id);
+      else             cascadeDeselect(id, appState.explicit);
+      scheduleUpdate();
+    });
+  }
+
+  for (const group of CLASS_GROUPS) {
+    const gl = document.createElement('div');
+    gl.className = 'class-group-label'; gl.textContent = group.label;
+    list.appendChild(gl);
+    for (const id of group.ids) {
+      const cls = CLASS_DEFINITIONS[id]; if (!cls) continue;
+      const st    = getStyle(cls);
+      const color = st.stroke;
+
+      const item = document.createElement('label');
+      item.className = 'class-item'; item.htmlFor = `chk-${id}`;
+      item.style.setProperty('--cls-color', color);
+
+      const chk = document.createElement('input');
+      chk.type = 'checkbox'; chk.id = `chk-${id}`;
+      chk.className = 'cls-check'; chk.dataset.classId = id;
+      chk.style.setProperty('--cls-color', color);
+      chk.checked = appState.explicit.has(id);
+      // ← No per-checkbox addEventListener: delegated listener above handles all
+
+      const sw2 = document.createElement('div');
+      sw2.className = 'cls-swatch';
+      sw2.style.background = color;
+      sw2.style.boxShadow  = `0 0 5px ${color}88`;
+
+      const wrap = document.createElement('div'); wrap.className = 'cls-label-wrap';
+      const ml   = document.createElement('span'); ml.className = 'cls-label-main'; ml.textContent = cls.label;
+      const sl   = document.createElement('span'); sl.className = 'cls-label-sub';  sl.textContent = cls.fullName;
+      wrap.appendChild(ml); wrap.appendChild(sl);
+
+      item.appendChild(chk); item.appendChild(sw2); item.appendChild(wrap);
+      list.appendChild(item);
+      if (appState.explicit.has(id)) item.classList.add('checked');
+      DOM.chkMap = DOM.chkMap || new Map();
+      DOM.chkMap.set(id, {chk, item});
+    }
+  }
+}
+
+function resetAll() {
+  const prevApplied = new Set(appState.applied);  // snapshot for diff
+  appState.explicit.clear(); appState.applied = new Set();
+  syncCheckboxes(appState.applied, prevApplied);   // only clears what was on
+
+  const dlBtn = DOM.dlBtn || (DOM.dlBtn = document.getElementById('btn-download'));
+  if (dlBtn) { dlBtn.disabled = true; dlBtn.classList.add('dl-disabled'); }
+  const dlMobile = DOM.dlMobile || (DOM.dlMobile = document.getElementById('btn-mobile-download'));
+  if (dlMobile) { dlMobile.disabled = true; dlMobile.classList.add('dl-disabled'); }
+
+  if (_fitTimeout) { clearTimeout(_fitTimeout); _fitTimeout = null; }
+  if (_lensRebuildT) { clearTimeout(_lensRebuildT); _lensRebuildT = null; }
+  if (_lensRafId)   { cancelAnimationFrame(_lensRafId); _lensRafId = null; }
+
+  const root = _getRoot();
+
+  // Collect live groups ordered by renderPriority descending (inner → outer)
+  // so the smallest/innermost shapes fade first, PSPACE last — most elegant visually
+  const groups = [...root.querySelectorAll('[data-class-id]:not(.cls-exiting,.cls-reset-exit)')];
+  groups.sort((a,b) => {
+    const pa = CLASS_DEFINITIONS[a.dataset.classId]?.renderPriority ?? 50;
+    const pb = CLASS_DEFINITIONS[b.dataset.classId]?.renderPriority ?? 50;
+    return pb - pa; // descending: P (30) first, PSPACE (2) last
+  });
+
+  const STEP = 55;   // ms between each shape's exit start
+  const DUR  = 520;  // total duration of a single exit animation (ms)
+
+  groups.forEach((g, i) => {
+    const delay = i * STEP;
+    if (g._geoRaf)   { cancelAnimationFrame(g._geoRaf);   g._geoRaf   = null; }
+    if (g._txtRaf)   { cancelAnimationFrame(g._txtRaf);   g._txtRaf   = null; }
+    if (g._curveRaf) { cancelAnimationFrame(g._curveRaf); g._curveRaf = null; }
+    g.classList.remove('cls-entering');
+    g.style.animationDelay = delay + 'ms';
+    g.classList.add('cls-reset-exit');
+    setTimeout(() => g.remove(), delay + DUR + 80);
+  });
+
+  // Lens (NP∩co-NP) fades in sync with NP/co-NP shapes (priority 10),
+  // i.e. after P and NP-C/co-NP-C but before Hard curves and PSPACE.
+  if (_lensEl) {
+    const npIndex = groups.findIndex(g =>
+      g.dataset.classId === 'NP' || g.dataset.classId === 'co-NP'
+    );
+    const lensDelay = (npIndex >= 0 ? npIndex : Math.min(1, groups.length)) * STEP;
+    // Use the same CSS animation as the other shapes so the fade is identical
+    _lensEl.style.animationDelay    = lensDelay + 'ms';
+    _lensEl.style.animationDuration = '0.52s';
+    _lensEl.style.animationTimingFunction = 'cubic-bezier(0.4,0,0.6,1)';
+    _lensEl.style.animationFillMode = 'both';
+    _lensEl.style.animationName     = 'cls-disappear';
+    setTimeout(() => { _lensEl?.remove(); _lensEl = null; _lensNPKey = null; }, lensDelay + 600);
+  }
+
+  const totalDur = groups.length * STEP + DUR + 150;
+  setTimeout(() => {
+    root.innerHTML = ''; _lensEl = null; _lensNPKey = null;
+    const emptyEl = DOM.empty || (DOM.empty = document.getElementById('empty-state'));
+    emptyEl.classList.remove('hidden');
+  // Note: DOM.empty may not be cached yet during reset cascade, defensive fallback kept
+  }, totalDur);
+
+  // Smooth pan back to center after everything has faded
+  scheduleFit([]);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   THEME + SIDEBAR TOGGLE ICONS
+════════════════════════════════════════════════════════════════ */
+
+const SVG_CHEVRON_LEFT = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="10 3 5 8 10 13"/></svg>`;
+const SVG_CHEVRON_RIGHT= `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 3 11 8 6 13"/></svg>`;
+const SVG_SUN  = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><line x1="8" y1="1" x2="8" y2="2.5"/><line x1="8" y1="13.5" x2="8" y2="15"/><line x1="1" y1="8" x2="2.5" y2="8"/><line x1="13.5" y1="8" x2="15" y2="8"/><line x1="3.1" y1="3.1" x2="4.2" y2="4.2"/><line x1="11.8" y1="11.8" x2="12.9" y2="12.9"/><line x1="12.9" y1="3.1" x2="11.8" y2="4.2"/><line x1="4.2" y1="11.8" x2="3.1" y2="12.9"/></svg>`;
+const SVG_MOON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12.5 10.5A6 6 0 0 1 5.5 3.5a6 6 0 1 0 7 7z"/></svg>`;
+
+const SVG_CHEVRON_UP   = `<polyline points="3 10 8 5 13 10"/>`;
+const SVG_CHEVRON_DOWN = `<polyline points="3 6 8 11 13 6"/>`;
+
+function updateToggleIcon() {
+  const isOpen = _sidebarOpen;
+  const btn    = DOM.btnToggle || (DOM.btnToggle = document.getElementById('btn-toggle'));
+  btn.innerHTML       = isOpen ? SVG_CHEVRON_LEFT : SVG_CHEVRON_RIGHT;
+  btn.title           = isOpen ? 'Collapse sidebar' : 'Expand sidebar';
+  btn.setAttribute('aria-label', btn.title);
+
+  // Mobile bar: chevron down = hide menu, chevron up = show menu
+  const mIcon  = DOM.mIcon  || (DOM.mIcon  = document.getElementById('mobile-toggle-icon'));
+  const mLabel = DOM.mLabel || (DOM.mLabel = document.getElementById('mobile-toggle-label'));
+  if (mIcon)  mIcon.innerHTML    = isOpen ? SVG_CHEVRON_DOWN : SVG_CHEVRON_UP;
+  if (mLabel) mLabel.textContent = isOpen ? 'Hide menu'      : 'Show menu';
+}
+
+function updateThemeIcon() {
+  const btn = DOM.themeBtn || (DOM.themeBtn = document.getElementById('btn-theme'));
+  if (!btn) return;
+  // When light → show moon (click to go dark); when dark → show sun (click to go light)
+  btn.innerHTML = _isLight ? SVG_MOON : SVG_SUN;
+  btn.title     = _isLight ? 'Switch to night mode' : 'Switch to day mode';
+}
+
+function setTheme(light) {
+  _isLight = light;          // update cached flag — read O(1) everywhere
+  _defsTheme = null;         // force SVG filter rebuild for new theme
+  document.body.classList.toggle('light', light);
+  updateThemeIcon();
+  // Rebuild sidebar swatches and re-render SVG with new palette
+  buildSidebar();
+  if (appState.applied.size > 0) {
+    buildSVGDefs();
+    // Rebuild all shape groups with new colors (full re-render)
+    const root  = DOM.root || (DOM.root = document.getElementById('diagram-root'));
+    // Lookup shapes from pre-declared SCENARIOS — no computeLayout needed
+    const shapes = SCENARIOS.get(scenarioKey(appState.applied)) || [];
+    root.innerHTML = '';
+    if (_lensRafId) { cancelAnimationFrame(_lensRafId); _lensRafId = null; }
+    if (_lensEl) _lensEl = null;
+    _lensNPKey = null;
+    for (const sh of shapes) root.appendChild(buildShapeGroup(sh, shapes));
+    updateLens(root, shapes);
+  }
+  try { localStorage.setItem('cx-theme', light ? 'light' : 'dark'); } catch(_){}
+}
+
+function toggleSidebar() {
+  const sidebar  = DOM.sidebar  || (DOM.sidebar  = document.getElementById('sidebar'));
+  const themeBtn = DOM.themeBtn || (DOM.themeBtn = document.getElementById('btn-theme'));
+  sidebar.classList.toggle('collapsed');
+  _sidebarOpen = !_sidebarOpen;
+  document.body.classList.toggle('sidebar-open', _sidebarOpen);
+  // Show/hide theme button with sidebar state
+  themeBtn.style.display = _sidebarOpen ? '' : 'none';
+  const isOpen = _sidebarOpen;
+  updateToggleIcon();
+
+  // Re-fit after sidebar CSS transition finishes (~550ms) so viewport is stable
+  if (appState.applied.size > 0) {
+    if (_fitTimeout) { clearTimeout(_fitTimeout); _fitTimeout = null; }
+    _fitTimeout = setTimeout(() => {
+      _fitTimeout = null;
+      let x1, y1, x2, y2;
+      try {
+        const root = _getRoot();
+        const savedTf = root.getAttribute('transform');
+        root.removeAttribute('transform');
+        const bb = root.getBBox();
+        if (savedTf) root.setAttribute('transform', savedTf);
+        x1=bb.x; y1=bb.y; x2=bb.x+bb.width; y2=bb.y+bb.height;
+      } catch(_) {
+        const fb = sceneBBox(SCENARIOS.get(scenarioKey(appState.applied)) || []);
+        if (!isFinite(fb.x1)) return;
+        x1=fb.x1; y1=fb.y1; x2=fb.x2; y2=fb.y2;
+      }
+      if(!isFinite(x1)||x2<=x1||y2<=y1) return;
+      const MARGIN = 45;
+      const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN,
+        Math.min((800-2*MARGIN)/(x2-x1), (500-2*MARGIN)/(y2-y1))
+      ));
+      animateFit(z, -z*((x1+x2)/2-SVG_CX), -z*((y1+y2)/2-SVG_CY));
+    }, 620);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION 6b — DOWNLOAD (PDF / SVG vector fallback)
+════════════════════════════════════════════════════════════════ */
+
+/**
+ * Export the current diagram as a full-scene SVG (vector).
+ *
+ * Core fix: the live SVG has viewBox="0 0 800 500" with overflow:visible,
+ * so shapes with negative coordinates (Hard arms, PSPACE tails reaching y≈-160)
+ * are visible on screen but get clipped when exported with the original viewBox.
+ *
+ * Solution: use sceneBBox() — which already computes real Bézier extremes —
+ * to derive a tight viewBox that wraps every visible shape, then export that.
+ *
+ * Output: always SVG (pure vector, universally supported).
+ * PDF via jsPDF+svg2pdf is attempted first if the CDN libraries loaded;
+ * SVG fallback is automatic and produces identical visual output.
+ */
+async function downloadDiagram() {
+  if (appState.applied.size === 0) return;
+
+  const btn = DOM.dlBtn || (DOM.dlBtn = document.getElementById('btn-download'));
+  if (btn) { btn.disabled = true; btn.classList.add('dl-disabled'); }
+
+  try {
+    /* ── 1. Compute TRUE bounding box using getBBox() on the live SVG ─ */
+    const PAD = 50;
+    let vx, vy, vw, vh;
+
+    try {
+      const liveRoot = DOM.root || (DOM.root = document.getElementById('diagram-root'));
+      // Temporarily remove the zoom/pan transform so getBBox is in SVG coords
+      const savedTf = liveRoot.getAttribute('transform');
+      liveRoot.removeAttribute('transform');
+      const bb = liveRoot.getBBox();
+      liveRoot.setAttribute('transform', savedTf || '');
+      if (!savedTf) liveRoot.removeAttribute('transform');
+
+      vx = Math.floor(bb.x - PAD);
+      vy = Math.floor(bb.y - PAD);
+      vw = Math.ceil(bb.width  + PAD * 2);
+      vh = Math.ceil(bb.height + PAD * 2);
+    } catch (_) {
+      // Fallback: derive bbox from pre-declared scenario shapes
+      const shapes = SCENARIOS.get(scenarioKey(appState.applied)) || [];
+      if (shapes.length === 0) {
+        vx = 0; vy = 0; vw = 800; vh = 500;
+      } else {
+        const bb2 = sceneBBox(shapes);
+        vx = Math.floor(bb2.x1 - PAD);
+        vy = Math.floor(bb2.y1 - PAD);
+        vw = Math.ceil(bb2.x2 - bb2.x1 + PAD * 2);
+        vh = Math.ceil(bb2.y2 - bb2.y1 + PAD * 2);
+      }
+    }
+
+    /* ── 2. Clone the live SVG ───────────────────────────────────── */
+    const origSVG  = DOM.diagramSvg || (DOM.diagramSvg = document.getElementById('diagram-svg'));
+    const svgClone = origSVG.cloneNode(true);
+    svgClone.setAttribute('xmlns',       'http://www.w3.org/2000/svg');
+    svgClone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+
+    /* Apply the tight viewBox so the entire scene is visible. */
+    svgClone.setAttribute('viewBox',  `${vx} ${vy} ${vw} ${vh}`);
+    svgClone.setAttribute('width',    String(vw));
+    svgClone.setAttribute('height',   String(vh));
+    svgClone.removeAttribute('preserveAspectRatio');
+    svgClone.style.cssText = '';
+
+    /* ── 3. Reset zoom / pan: diagram-root must have no transform ─── */
+    const rootG = svgClone.querySelector('#diagram-root');
+    if (rootG) rootG.removeAttribute('transform');
+
+    /* ── 4. Remove SVG filter effects (glow / drop-shadow). ─────── */
+    svgClone.querySelectorAll('filter').forEach(f => f.remove());
+    svgClone.querySelectorAll('[filter]').forEach(el => el.removeAttribute('filter'));
+
+    /* ── 5. Background rect ──────────────────────────────────────── */
+    const bgColor = _isLight ? '#f5f7fc' : '#080d18';
+    const bgRect  = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bgRect.setAttribute('x',      String(vx));
+    bgRect.setAttribute('y',      String(vy));
+    bgRect.setAttribute('width',  String(vw));
+    bgRect.setAttribute('height', String(vh));
+    bgRect.setAttribute('fill',   bgColor);
+    const defsInClone = svgClone.querySelector('defs');
+    if (defsInClone) defsInClone.after(bgRect);
+    else             svgClone.prepend(bgRect);
+
+    /* ── 6. Try vector PDF via jsPDF + svg2pdf (CDN libraries) ──────
+       Temporarily attach clone to real DOM: svg2pdf needs computed styles. */
+    if (window.jspdf && window.svg2pdf) {
+      svgClone.style.cssText =
+        'position:absolute;opacity:0;pointer-events:none;left:-40000px;top:-40000px;';
+      document.body.appendChild(svgClone);
+      try {
+        const { jsPDF } = window.jspdf;
+        const landscape = vw >= vh;
+        const doc = new jsPDF({
+          orientation: landscape ? 'landscape' : 'portrait',
+          unit: 'pt',
+          format: [vw, vh],
+          compress: false,
+        });
+        await window.svg2pdf(svgClone, doc, { x: 0, y: 0, width: vw, height: vh });
+        doc.save('snapshot_complexity_sets.pdf');
+        return; // ✓ PDF success
+      } catch (pdfErr) {
+        console.warn('[download] PDF failed, falling back to SVG:', pdfErr);
+      } finally {
+        if (svgClone.parentNode) svgClone.parentNode.removeChild(svgClone);
+      }
+    }
+
+    /* ── 7. Fallback: pure SVG (always vector, no external libs) ─── */
+    const serializer = new XMLSerializer();
+    const svgStr = '<?xml version="1.0" encoding="UTF-8"?>\n'
+                 + serializer.serializeToString(svgClone);
+    const blob   = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url    = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href     = url;
+    anchor.download = 'snapshot_complexity_sets.svg';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+  } catch (err) {
+    console.error('[download] Unexpected error:', err);
+  } finally {
+    if (btn) {
+      const empty = appState.applied.size === 0;
+      btn.disabled = empty;
+      btn.classList.toggle('dl-disabled', empty);
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION 7 — ZOOM & PAN
+════════════════════════════════════════════════════════════════ */
+const viewState = { zoom:1, panX:0, panY:0 };
+const ZOOM_STEP=0.18, ZOOM_MIN=0.28, ZOOM_MAX=5;
+const SVG_CX=400, SVG_CY=250;
+let _fitRafId=null, _fitTimeout=null;
+
+// Cached hot DOM references (populated after DOMContentLoaded)
+const DOM = {};
+function _getRoot(){ return DOM.root || (DOM.root = document.getElementById('diagram-root')); }
+
+function applyViewTransform() {
+  const {zoom,panX,panY} = viewState;
+  // Use CSS transform so the browser can GPU-composite this layer (smooth animation).
+  // Equivalent to: translate(cx+panX, cy+panY) scale(zoom) translate(-cx, -cy)
+  // Simplified: translate(cx*(1-zoom)+panX, cy*(1-zoom)+panY) scale(zoom)
+  const root = _getRoot();
+  // Keep SVG attribute in sync for CTM-based hit-testing (tooltips/lens)
+  root.setAttribute('transform',
+    `translate(${SVG_CX+panX},${SVG_CY+panY}) scale(${zoom}) translate(${-SVG_CX},${-SVG_CY})`
+  );
+  _invalidateCTM();  // zoom/pan changed → cached CTM is stale
+}
+function zoomBy(d) {
+  // Manual zoom cancels any pending auto-fit
+  if (_fitTimeout) { clearTimeout(_fitTimeout); _fitTimeout=null; }
+  if (_fitRafId)   { cancelAnimationFrame(_fitRafId); _fitRafId=null; }
+  viewState.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, viewState.zoom+d));
+  applyViewTransform();
+}
+function resetView() { viewState.zoom=1; viewState.panX=0; viewState.panY=0; applyViewTransform(); }
+
+/* Parse all (x,y) pairs from a path string (M/L/C commands). */
+/* Evaluate cubic bezier scalar at parameter t */
+function _bezAt(p0,p1,p2,p3,t){
+  const u=1-t;
+  return u*u*u*p0 + 3*u*u*t*p1 + 3*u*t*t*p2 + t*t*t*p3;
+}
+
+/* Expand (x1,y1,x2,y2) with the ACTUAL extremes of a cubic bezier segment.
+   Solves dB/dt = 0 per axis — no control-point overshoot. */
+function _bezExtremes(ex, x0,y0, cx1,cy1, cx2,cy2, x3,y3) {
+  ex(x0,y0); ex(x3,y3);
+  for (const [p0,p1,p2,p3,axis] of [
+    [x0,cx1,cx2,x3,'x'], [y0,cy1,cy2,y3,'y']
+  ]) {
+    const a = -p0 + 3*p1 - 3*p2 + p3;
+    const b =  2*p0 - 4*p1 + 2*p2;
+    const c = -p0 + p1;
+    const roots = [];
+    if (Math.abs(a) < 1e-9) {
+      if (Math.abs(b) > 1e-9) roots.push(-c/b);
+    } else {
+      const disc = b*b - 4*a*c;
+      if (disc >= 0) {
+        const sq = Math.sqrt(disc);
+        roots.push((-b+sq)/(2*a), (-b-sq)/(2*a));
+      }
+    }
+    for (const t of roots) {
+      if (t>0 && t<1) {
+        const v = _bezAt(p0,p1,p2,p3,t);
+        axis==='x' ? ex(v, 0) : ex(0, v);  // ex ignores the other axis below
+      }
+    }
+  }
+}
+
+/* Bounding box (SVG coords) — uses real bezier extremes, not control points. */
+function sceneBBox(shapes) {
+  let bx1=Infinity,by1=Infinity,bx2=-Infinity,by2=-Infinity;
+  function ex(x,y){
+    if(x<bx1)bx1=x; if(x>bx2)bx2=x;
+    if(y<by1)by1=y; if(y>by2)by2=y;
+  }
+  function exPath(str) {
+    if(!str) return;
+    // Tokenise path into commands + coordinate runs
+    const tokens = str.trim().match(/[MmCcLlZz]|[-+]?[0-9]*\.?[0-9]+/g) || [];
+    let cx=0,cy=0, cmd='';
+    let i=0;
+    function num(){ return parseFloat(tokens[i++]); }
+    while(i<tokens.length){
+      const tok=tokens[i];
+      if(/[MmCcLlZz]/.test(tok)){ cmd=tok; i++; continue; }
+      if(cmd==='M'||cmd==='m'){
+        cx=num(); cy=num();
+        if(cmd==='m'){cx+=0;cy+=0;}  // relative not used in our paths
+        ex(cx,cy); cmd=cmd==='M'?'L':'l';
+      } else if(cmd==='L'){
+        cx=num(); cy=num(); ex(cx,cy);
+      } else if(cmd==='C'){
+        const c1x=num(),c1y=num(), c2x=num(),c2y=num(), ex3=num(),ey3=num();
+        _bezExtremes(ex, cx,cy, c1x,c1y, c2x,c2y, ex3,ey3);
+        cx=ex3; cy=ey3;
+      } else { i++; } // skip unknowns
+    }
+  }
+  for (const s of shapes) {
+    if (s.type !== 'open-curve') {
+      ex(s.cx-s.rx, s.cy-s.ry); ex(s.cx+s.rx, s.cy+s.ry);
+    }
+    // open-curve: excluded from auto-fit (arms extend beyond canvas)
+  }
+  return {x1:bx1,y1:by1,x2:bx2,y2:by2};
+}
+
+/* Smoothly animate viewState to (tZ,tX,tY) over 520ms ease-in-out. */
+function animateFit(tZ,tX,tY) {
+  if (_fitRafId){ cancelAnimationFrame(_fitRafId); _fitRafId=null; }
+  const z0=viewState.zoom,px0=viewState.panX,py0=viewState.panY;
+  const dz=tZ-z0,dpx=tX-px0,dpy=tY-py0;
+  if(Math.abs(dz)<0.002&&Math.abs(dpx)<1&&Math.abs(dpy)<1) return;
+  const DUR=600, t0=performance.now();
+  function step(now){
+    const t=Math.min(1,(now-t0)/DUR);
+    // Cubic ease-in-out: smoother start/end than quadratic
+    const e=t<0.5?4*t*t*t:1-(-2*t+2)**3/2;
+    viewState.zoom=z0+dz*e; viewState.panX=px0+dpx*e; viewState.panY=py0+dpy*e;
+    applyViewTransform();
+    if(t<1) _fitRafId=requestAnimationFrame(step);
+  }
+  _fitRafId=requestAnimationFrame(step);
+}
+
+/* Schedule auto-fit AFTER all enter/morph animations finish (~900ms delay). */
+function scheduleFit(shapes) {
+  if (_fitTimeout){ clearTimeout(_fitTimeout); _fitTimeout=null; }
+  _fitTimeout = setTimeout(()=>{
+    _fitTimeout=null;
+    if(!shapes||shapes.length===0){ animateFit(1,0,0); return; }
+
+    // Use getBBox on diagram-root to get the TRUE bounding box of everything
+    // rendered — ellipses, solid arcs AND dashed tails — nothing excluded.
+    let x1, y1, x2, y2;
+    try {
+      const root = _getRoot();
+      const savedTf = root.getAttribute('transform');
+      root.removeAttribute('transform');
+      const bb = root.getBBox();
+      if (savedTf) root.setAttribute('transform', savedTf);
+      x1 = bb.x; y1 = bb.y;
+      x2 = bb.x + bb.width; y2 = bb.y + bb.height;
+    } catch(_) {
+      // Fallback to ellipse-only bbox
+      const fb = sceneBBox(shapes);
+      if(!isFinite(fb.x1)) return;
+      x1=fb.x1; y1=fb.y1; x2=fb.x2; y2=fb.y2;
+    }
+
+    if(!isFinite(x1)||x2<=x1||y2<=y1) return;
+    const MARGIN=45;
+    const z=Math.min(ZOOM_MAX,Math.max(ZOOM_MIN,
+      Math.min((800-2*MARGIN)/(x2-x1),(500-2*MARGIN)/(y2-y1))
+    ));
+    animateFit(z, -z*((x1+x2)/2-SVG_CX), -z*((y1+y2)/2-SVG_CY));
+  }, 700);
+}
+
+// Drag-to-pan + touch pan + pinch zoom
+(function initPan(){
+  let drag=false, sx=0,sy=0,spx=0,spy=0;
+  // Precomputed scale factors — recalculated ONCE on drag-start, not on every
+  // mousemove/touchmove frame (avoids getBoundingClientRect per frame).
+  let scaleX=1, scaleY=1;
+  const svg = DOM.diagramSvg || (DOM.diagramSvg = document.getElementById('diagram-svg'));
+
+  function updateScales() {
+    const r = svg.getBoundingClientRect();
+    scaleX = 800 / r.width;
+    scaleY = 500 / r.height;
+  }
+
+  /* ── Mouse ── */
+  svg.addEventListener('mousedown',e=>{
+    if(e.button!==0)return;
+    updateScales();
+    drag=true; sx=e.clientX; sy=e.clientY; spx=viewState.panX; spy=viewState.panY;
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove',e=>{
+    if(!drag)return;
+    viewState.panX=spx+(e.clientX-sx)*scaleX;
+    viewState.panY=spy+(e.clientY-sy)*scaleY;
+    applyViewTransform();
+  });
+  window.addEventListener('mouseup',()=>{drag=false;});
+  svg.addEventListener('wheel',e=>{
+    e.preventDefault();
+    zoomBy(e.deltaY<0?ZOOM_STEP:-ZOOM_STEP);
+  },{passive:false});
+
+  /* ── Touch pan & pinch zoom ── */
+  let lastDist=null;
+
+  function touchDist(t1,t2){
+    const dx=t1.clientX-t2.clientX, dy=t1.clientY-t2.clientY;
+    return Math.sqrt(dx*dx+dy*dy);
+  }
+
+  svg.addEventListener('touchstart', e=>{
+    e.preventDefault();
+    const ts = e.touches;
+    if(ts.length===1){
+      updateScales();
+      drag=true;
+      sx=ts[0].clientX; sy=ts[0].clientY;
+      spx=viewState.panX; spy=viewState.panY;
+      lastDist=null;
+    } else if(ts.length===2){
+      drag=false;
+      lastDist=touchDist(ts[0],ts[1]);
+    }
+  },{passive:false});
+
+  svg.addEventListener('touchmove', e=>{
+    e.preventDefault();
+    const ts=e.touches;
+    if(ts.length===1 && drag){
+      viewState.panX=spx+(ts[0].clientX-sx)*scaleX;
+      viewState.panY=spy+(ts[0].clientY-sy)*scaleY;
+      applyViewTransform();
+    } else if(ts.length===2 && lastDist!==null){
+      const d=touchDist(ts[0],ts[1]);
+      const delta=(d-lastDist)*0.012;
+      zoomBy(delta);
+      lastDist=d;
+    }
+  },{passive:false});
+
+  svg.addEventListener('touchend', e=>{
+    if(e.touches.length===0){ drag=false; lastDist=null; }
+    else if(e.touches.length===1){ lastDist=null; }
+  });
+})();
+
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION 8 — INITIALIZATION
+════════════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  // Pre-populate DOM cache for all hot-path nodes
+  DOM.root       = document.getElementById('diagram-root');
+  DOM.empty      = document.getElementById('empty-state');
+  DOM.svgDefs    = document.getElementById('svg-defs');
+  DOM.diagramSvg = document.getElementById('diagram-svg');
+  DOM.sidebar    = document.getElementById('sidebar');
+  DOM.btnToggle  = document.getElementById('btn-toggle');
+  DOM.themeBtn   = document.getElementById('btn-theme');
+  DOM.dlBtn      = document.getElementById('btn-download');
+  DOM.mIcon      = document.getElementById('mobile-toggle-icon');
+  DOM.mLabel     = document.getElementById('mobile-toggle-label');
+  DOM.dlMobile   = document.getElementById('btn-mobile-download');
+
+  // ── Time-based default theme ──────────────────────────────
+  // 07:00–19:00 → light (day), otherwise dark (night)
+  let preferLight = false;
+  try {
+    const saved = localStorage.getItem('cx-theme');
+    if (saved) {
+      preferLight = saved === 'light';
+    } else {
+      const h = new Date().getHours();
+      preferLight = (h >= 7 && h < 19);
+    }
+  } catch(_) {
+    const h = new Date().getHours();
+    preferLight = (h >= 7 && h < 19);
+  }
+  setTheme(preferLight);
+  updateToggleIcon();
+
+  // On mobile: start with sidebar collapsed so diagram fills the screen
+  if (window.innerWidth <= 600) {
+    DOM.sidebar.classList.add('collapsed');
+    document.body.classList.remove('sidebar-open');
+    _sidebarOpen = false;
+    if (DOM.themeBtn) DOM.themeBtn.style.display = 'none';
+    updateToggleIcon();
+  }
+
+  // SCENARIOS is already built as a const from SCENARIO_DECLARATIONS at parse time.
+  // No startup computation needed — all 128 geometries are pre-declared.
+
+  buildSidebar();
+  renderDiagram([]);
+
+  document.getElementById('btn-reset')   .addEventListener('click', resetAll);
+  DOM.btnToggle                           .addEventListener('click', toggleSidebar);
+  DOM.themeBtn                            .addEventListener('click', () => setTheme(!_isLight));
+  document.getElementById('btn-zoom-in') .addEventListener('click', () => zoomBy(+ZOOM_STEP));
+  document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(-ZOOM_STEP));
+  DOM.dlBtn                               .addEventListener('click', downloadDiagram);
+  // Mobile bar
+  const mToggle = document.getElementById('btn-mobile-toggle');
+  if (mToggle)    mToggle  .addEventListener('click', toggleSidebar);
+  if (DOM.dlMobile) DOM.dlMobile.addEventListener('click', downloadDiagram);
+  const mReset = document.getElementById('btn-mobile-reset');
+  if (mReset)     mReset   .addEventListener('click', resetAll);
+});
+</script>
+</body>
+</html>
